@@ -39,7 +39,7 @@ jtk table pii drop "03-2 確率の復習.xlsx" --preset msforms --omit ID --omit
 
 ### Forms の提出ファイル（`--files`）
 
-Forms のファイルアップロードの設問で集めた画像・PDF を、名前を伏せて表と一緒に書き出します。Forms は提出ファイルの名前に提出者の名前を入れ、回答の Excel にはその URL が入ります。`--files` を付けると、ファイルを `ID` 列の連番の名前に付け替え、どの行のファイルかを保ったまま書き出します。`pii hash` でも同じように使えます（ファイル名は連番のまま）。
+Forms のファイルアップロードの設問で集めた画像・PDF を、名前を伏せて表と一緒に書き出します。Forms は提出ファイルの名前に提出者の名前を入れ、回答の Excel にはその URL が入ります。`--files` を付けると、ファイルを番号の列（`--id-column`、既定 `ID`）の連番の名前に付け替え、どの行のファイルかを保ったまま書き出します。`pii hash` でも同じように使えます（ファイル名は連番のまま）。
 
 ```
 jtk table pii drop "06-2 図の解釈.xlsx" --preset msforms --files Q2 --files-dir "C:/Users/me/OneDrive/Apps/Microsoft Forms/06-2/Q2" --prefix 06-2 --out out/06-2
