@@ -10,6 +10,8 @@ dependencies = [
     "openpyxl",
     "keyring",
     "msoffcrypto-tool>=5.1",
+    "pillow>=13.0.0",
+    "pypdf>=7.0.1",
 ]
 
 [project.scripts]
