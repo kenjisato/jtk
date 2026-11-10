@@ -6,11 +6,15 @@ from jtk.table import Table
 # プロンプトインジェクション対策として、AI に読ませる前に目に見えない文字を消す。
 # 改行 \n・\t に加え \r も残す: Excel の改行が "\r\n" で届くことがあり、
 # 見える改行の一部なので消さない。Unicode 正規化はしない。
+# 異体字セレクタも消す（絵文字や異体字は既定の字形で表示される）。
 _INVISIBLE = re.compile(
     "["
     "\u200b-\u200d\u2060-\u2064\ufeff"
     "\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c"
     "\U000e0000-\U000e007f"
+    "\u00ad\u034f\u180e\u206a-\u206f\ufff9-\ufffb"
+    "\u115f\u1160\u3164\uffa0"
+    "\ufe00-\ufe0f\U000e0100-\U000e01ef"
     "\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f"
     "]"
 )

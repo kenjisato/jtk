@@ -78,7 +78,11 @@ def run_files(
     roles = resolve_roles(
         table.headers, mode=mode, preset=preset, hash_cols=hash_cols or [], pii=pii, omit=omit
     )
-    if files_col in roles.pii + roles.omit + ([roles.hash] if roles.hash else []):
+    removed_cols = roles.pii + roles.omit + ([roles.hash] if roles.hash else [])
+    if ID_COLUMN in removed_cols:
+        # 連番の名前は ID から作るので、ID は表に残す（設定ファイルの pii / omit も含めて止める）
+        raise JtkError(f"--files のときは {ID_COLUMN} の列を消せません")
+    if files_col in removed_cols:
         raise JtkError(f"列 {files_col} は --files と、消す列の両方に指定されています")
 
     # 4. 結びつけて、付帯情報を消す

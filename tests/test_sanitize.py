@@ -30,12 +30,18 @@ def test_range_boundaries():
         "\u200b", "\u200d", "\u2060", "\u2064", "\ufeff", "\u202a", "\u202e",
         "\u2066", "\u2069", "\u200e", "\u200f", "\u061c", "\U000e0000",
         "\U000e007f", "\x00", "\x1f", "\x7f", "\x9f",
+        "\u00ad", "\u034f", "\u180e", "\u206a", "\u206f", "\ufff9", "\ufffb",
+        "\u115f", "\u1160", "\u3164", "\uffa0",
+        "\ufe00", "\ufe0f", "\U000e0100", "\U000e01ef",
     ]
     for ch in removed:
         out, cleaned = strip_invisible(table_with("a" + ch + "b"))
         assert out.rows[0][0] == "ab", hex(ord(ch))
         assert cleaned[0].count == 1
-    for ch in ["\u200a", "⁥", "\u00a0", "\u3000", "\U000e0080"]:
+    kept = ["\u200a", "\u2065", "\u00a0", "\u3000", "\U000e0080", "\u00ac", "\u2070",
+            "\ufff8", "\ufffc", "\u1161", "\u3165", "\ufdff", "\ufe10", "\U000e00ff",
+            "\U000e01f0"]
+    for ch in kept:
         out, cleaned = strip_invisible(table_with("a" + ch + "b"))
         assert out.rows[0][0] == "a" + ch + "b", hex(ord(ch))
         assert cleaned == []

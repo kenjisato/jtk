@@ -152,12 +152,12 @@ def test_hash_mode_adds_hash_column_keeps_numbered_names(master_key, xlsx, src, 
 
 def test_invisible_chars_reported(xlsx, src, tmp_path):
     out = tmp_path / "out"
-    r = run(*files_args(xlsx(q1=("回答​A", "回答B", "回答C")), src, out))
+    r = run(*files_args(xlsx(q1=("回答\u200bA", "回答B", "回答C")), src, out))
     assert r.exit_code == 0, r.output
     t = read_table(out / "06-2.xlsx")[0]
     assert t.rows[0][t.headers.index("Q1")] == "回答A"
     assert "行 2 / 列 Q1 / 1 文字" in r.output
-    assert "​" not in r.output
+    assert "\u200b" not in r.output
 
 
 @pytest.mark.parametrize(
@@ -364,3 +364,33 @@ def test_config_scope_used_in_hash_mode(master_key, xlsx, src, tmp_path):
     r = run(*files_args(xlsx(), src, out, mode="hash"), "--config", config)
     assert r.exit_code == 0, r.output
     assert "h" in read_table(out / "06-2.xlsx")[0].headers and SCOPE in r.output
+
+
+@pytest.mark.parametrize(
+    "mode, extra, config_body",
+    [
+        ("drop", ["--pii", "ID"], None),
+        ("drop", [], 'pii = ["ID"]\n'),
+        ("drop", [], 'omit = ["ID"]\n'),
+    ],
+)
+def test_id_column_must_stay(mode, extra, config_body, xlsx, src, tmp_path):
+    args = []
+    if config_body:
+        args = ["--config", write_config(tmp_path / "jtk.toml", config_body)]
+    out = tmp_path / "out"
+    r = run(*files_args(xlsx(), src, out, mode=mode), *extra, *args)
+    assert r.exit_code == 1, r.output
+    assert "ID" in r.output
+    assert_no_secrets(r.output)
+    assert_nothing_written(out)
+
+
+def test_id_column_as_hash_rejected(master_key, xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run("hash", xlsx(), "--hash", "ID", "--pii", "メール", "--pii", "名前",
+            "--scope", SCOPE, "--files", "Q2", "--files-dir", src,
+            "--prefix", "06-2", "--out", out)
+    assert r.exit_code == 1, r.output
+    assert "ID" in r.output
+    assert_nothing_written(out)
