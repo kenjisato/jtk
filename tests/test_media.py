@@ -8,6 +8,7 @@ from pypdf.generic import (
     DictionaryObject,
     FloatObject,
     NameObject,
+    NumberObject,
     StreamObject,
     TextStringObject,
 )
@@ -249,3 +250,215 @@ def test_pdf_page_and_xobject_xmp_removed():
     assert b"FictionalXmp" in buf.getvalue()
     out, _ = scrub(buf.getvalue())
     assert b"FictionalXmp" not in out
+
+
+def _segment(marker: int, payload: bytes) -> bytes:
+    return bytes([0xFF, marker]) + (len(payload) + 2).to_bytes(2, "big") + payload
+
+
+def _pdf_with_jpeg(jpeg: bytes, mode: str = "RGB", size: tuple[int, int] | None = None) -> bytes:
+    w = PdfWriter()
+    page = w.add_blank_page(100, 100)
+    width, height = size or Image.open(BytesIO(jpeg)).size
+    xo = StreamObject()
+    xo.set_data(jpeg)
+    xo.update(
+        {
+            NameObject("/Type"): NameObject("/XObject"),
+            NameObject("/Subtype"): NameObject("/Image"),
+            NameObject("/Width"): NumberObject(width),
+            NameObject("/Height"): NumberObject(height),
+            NameObject("/ColorSpace"): NameObject(
+                "/DeviceCMYK" if mode == "CMYK" else "/DeviceRGB"
+            ),
+            NameObject("/BitsPerComponent"): NumberObject(8),
+            NameObject("/Filter"): NameObject("/DCTDecode"),
+        }
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/Im"): w._add_object(xo)})}
+    )
+    buf = BytesIO()
+    w.write(buf)
+    return buf.getvalue()
+
+
+def _image_stream(pdf: bytes) -> bytes:
+    page = PdfReader(BytesIO(pdf)).pages[0]
+    return page["/Resources"]["/XObject"]["/Im"].get_object()._data
+
+
+def test_pdf_embedded_jpeg_exif_removed():
+    from PIL import ImageCms
+
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    exif = Image.Exif()
+    exif[0x013B] = "FictionalArtist"  # Artist
+    exif[0x8825] = {1: "N", 2: (35.0, 0.0, 0.0), 0x1B: "FictionalGpsArea"}  # GPS
+    buf = BytesIO()
+    Image.new("RGB", (12, 8), "red").save(
+        buf, "JPEG", exif=exif, icc_profile=icc, comment=b"FictionalComment",
+        xmp=b"<x:xmpmeta>FictionalXmp</x:xmpmeta>",
+    )
+    raw = buf.getvalue()
+    raw = raw[:2] + _segment(0xED, b"Photoshop 3.0\x008BIMFictionalIptc") + raw[2:]
+    src = _pdf_with_jpeg(raw)
+    secrets = (b"FictionalArtist", b"FictionalGpsArea", b"FictionalComment",
+               b"FictionalXmp", b"FictionalIptc")
+    assert all(s in src for s in secrets)
+    out, _ = scrub(src)
+    for s in secrets:
+        assert s not in out, s
+    img = Image.open(BytesIO(_image_stream(out)))
+    img.load()
+    assert img.size == (12, 8)
+    assert not img.getexif()
+    assert img.info.get("icc_profile") == icc
+
+
+def test_pdf_stamp_appearance_jpeg_exif_removed():
+    exif = Image.Exif()
+    exif[0x013B] = "FictionalStampArtist"  # Artist
+    buf = BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buf, "JPEG", exif=exif)
+    r = PdfReader(BytesIO(_pdf_with_jpeg(buf.getvalue())))
+    w = PdfWriter()
+    page = w.add_page(r.pages[0])
+    image = page["/Resources"]["/XObject"].raw_get("/Im")
+    del page[NameObject("/Resources")]
+    ap = StreamObject()
+    ap.set_data(b"q 4 0 0 4 0 0 cm /Im Do Q")
+    ap[NameObject("/Subtype")] = NameObject("/Form")
+    ap[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/Im"): image})}
+    )
+    stamp = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Annot"),
+            NameObject("/Subtype"): NameObject("/Stamp"),
+            NameObject("/Rect"): ArrayObject([FloatObject(v) for v in (0, 0, 10, 10)]),
+            NameObject("/AP"): DictionaryObject({NameObject("/N"): w._add_object(ap)}),
+        }
+    )
+    page[NameObject("/Annots")] = ArrayObject([w._add_object(stamp)])
+    out_buf = BytesIO()
+    w.write(out_buf)
+    assert b"FictionalStampArtist" in out_buf.getvalue()
+    out, _ = scrub(out_buf.getvalue())
+    assert b"FictionalStampArtist" not in out
+
+
+def test_pdf_embedded_cmyk_jpeg_keeps_adobe_marker():
+    buf = BytesIO()
+    Image.new("CMYK", (4, 4), (0, 0, 0, 0)).save(buf, "JPEG")
+    out, _ = scrub(_pdf_with_jpeg(buf.getvalue(), mode="CMYK"))
+    img = Image.open(BytesIO(_image_stream(out)))
+    img.load()
+    assert img.mode == "CMYK" and "adobe" in img.info
+
+
+def test_pdf_embedded_malformed_jpeg_rejected():
+    buf = BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buf, "JPEG")
+    raw = buf.getvalue()
+    broken = raw[:2] + b"\xff\xe1\xff\xff" + b"short"  # 長さが中身を超える APP1
+    with pytest.raises(UnsupportedMedia) as e:
+        scrub(_pdf_with_jpeg(broken, size=(4, 4)))
+    assert e.value.kind == "開けない PDF"
+
+
+def _text_annot(w, title: str, **extra) -> DictionaryObject:
+    annot = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Annot"),
+            NameObject("/Subtype"): NameObject("/Text"),
+            NameObject("/Rect"): ArrayObject([FloatObject(v) for v in (0, 0, 10, 10)]),
+            NameObject("/T"): TextStringObject(title),
+            NameObject("/Contents"): TextStringObject("FictionalNote"),
+        }
+    )
+    for k, v in extra.items():
+        annot[NameObject("/" + k)] = TextStringObject(v)
+    return annot
+
+
+def test_pdf_annotation_authors_and_piece_info_removed():
+    w = PdfWriter()
+    page = w.add_blank_page(100, 100)
+    popup = _text_annot(w, "FictionalPopupAuthor")
+    popup[NameObject("/Subtype")] = NameObject("/Popup")
+    popup_ref = w._add_object(popup)
+    note = _text_annot(
+        w, "架空 花子", RC="<p>FictionalRich</p>", NM="FictionalNm", M="D:20261001",
+        CreationDate="D:20261001", Subj="FictionalSubj",
+    )
+    note[NameObject("/Popup")] = popup_ref
+    widget = _text_annot(w, "FictionalField", TU="FictionalTooltip", TM="FictionalMapping")
+    widget[NameObject("/Subtype")] = NameObject("/Widget")
+    page[NameObject("/Annots")] = ArrayObject(
+        [w._add_object(note), popup_ref, w._add_object(widget)]
+    )
+    piece = DictionaryObject(
+        {NameObject("/App"): DictionaryObject(
+            {NameObject("/Private"): TextStringObject("FictionalPiece")}
+        )}
+    )
+    page[NameObject("/PieceInfo")] = piece
+    page[NameObject("/LastModified")] = TextStringObject("D:20261001")
+    form = StreamObject()
+    form.set_data(b"")
+    form[NameObject("/Subtype")] = NameObject("/Form")
+    form[NameObject("/PieceInfo")] = DictionaryObject(
+        {NameObject("/App"): TextStringObject("FictionalFormPiece")}
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/Fm"): w._add_object(form)})}
+    )
+    buf = BytesIO()
+    w.write(buf)
+    src = buf.getvalue()
+    secrets = (b"FictionalPopupAuthor", b"FictionalRich", b"FictionalNm", b"FictionalSubj",
+               b"FictionalField", b"FictionalTooltip", b"FictionalMapping",
+               b"FictionalPiece", b"FictionalFormPiece")
+    assert all(s in src for s in secrets)
+    out, _ = scrub(src)
+    for s in secrets:
+        assert s not in out, s
+    p = PdfReader(BytesIO(out)).pages[0]
+    for ref in p["/Annots"]:
+        annot = ref.get_object()
+        for key in ("/T", "/RC", "/NM", "/M", "/CreationDate", "/Subj", "/TU", "/TM"):
+            assert key not in annot, key
+        assert annot["/Contents"] == "FictionalNote"
+    assert "/PieceInfo" not in p and "/LastModified" not in p
+
+
+def test_pdf_warnings_do_not_reach_stderr(caplog, capsys):
+    import logging
+    import re
+
+    w = PdfWriter()
+    w.add_blank_page(72, 72)
+    buf = BytesIO()
+    w.write(buf)
+    broken = re.sub(
+        rb"startxref\s+(\d+)",
+        lambda m: b"startxref\n" + str(int(m.group(1)) + 3).encode(),
+        buf.getvalue(),
+    )
+    level = logging.getLogger("pypdf").level
+    with caplog.at_level(logging.DEBUG):
+        scrub(broken)
+    assert not [r for r in caplog.records if r.name.startswith("pypdf")]
+    assert capsys.readouterr().err == ""
+    assert logging.getLogger("pypdf").level == level
+
+
+def test_decompression_bomb_reported_as_too_large(monkeypatch):
+    buf = BytesIO()
+    Image.new("RGB", (20, 20), "red").save(buf, "PNG")
+    for limit in (300, 100):  # 300 は警告（400 > 300）、100 は例外（400 > 2 * 100）
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", limit)
+        with pytest.raises(UnsupportedMedia) as e:
+            scrub(buf.getvalue())
+        assert e.value.kind == "大きすぎる画像", limit
