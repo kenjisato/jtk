@@ -394,3 +394,46 @@ def test_id_column_as_hash_rejected(master_key, xlsx, src, tmp_path):
     assert r.exit_code == 1, r.output
     assert "ID" in r.output
     assert_nothing_written(out)
+
+
+@pytest.fixture
+def numbered_xlsx(forms_xlsx):
+    return forms_xlsx(rows=rows(), headers=["番号", *HEADERS[1:]])
+
+
+def test_id_column_option_names_files(numbered_xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run(*files_args(numbered_xlsx, src, out), "--id-column", "番号")
+    assert r.exit_code == 0, r.output
+    assert sorted(p.name for p in out.iterdir()) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
+    t = read_table(out / "06-2.xlsx")[0]
+    assert "番号" in t.headers
+
+
+def test_id_column_missing_names_column(numbered_xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run(*files_args(numbered_xlsx, src, out), "--id-column", "学籍")
+    assert r.exit_code == 1, r.output
+    assert "学籍" in r.output
+    assert_nothing_written(out)
+
+
+def test_id_column_without_files_rejected(numbered_xlsx, tmp_path):
+    r = run("drop", numbered_xlsx, "--preset", "msforms", "--id-column", "番号",
+            "--out", tmp_path / "o.xlsx")
+    assert r.exit_code == 1
+    assert "--id-column" in r.output
+    assert not (tmp_path / "o.xlsx").exists()
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--omit", "番号"], ["--pii", "番号"], ["--files", "番号"]],
+)
+def test_chosen_id_column_must_stay(extra, numbered_xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run(*files_args(numbered_xlsx, src, out), "--id-column", "番号", *extra)
+    assert r.exit_code == 1, r.output
+    assert "番号" in r.output
+    assert_no_secrets(r.output)
+    assert_nothing_written(out)

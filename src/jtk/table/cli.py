@@ -13,6 +13,7 @@ from jtk import crypto, keys, prompt
 from jtk.errors import JtkError, exit_on_error
 from jtk.guard import verify_guard
 from jtk.table import Table, secure_io
+from jtk.table.attach import ID_COLUMN
 from jtk.table.io import read_table, sheet_warnings, write_table
 from jtk.table.leaks import collect_needles, find_leaks
 from jtk.table.pii import HashFill, Roles, plan_hash_fill, resolve_roles, transform
@@ -47,6 +48,10 @@ FilesDir = Annotated[
 ]
 Prefix = Annotated[
     Optional[str], typer.Option("--prefix", help="書き出すファイル名の頭（例: 06-2）")
+]
+IdColumn = Annotated[
+    Optional[str],
+    typer.Option("--id-column", help="--files のファイル名に使う番号の列（既定 ID）"),
 ]
 
 
@@ -292,15 +297,17 @@ def _run(
     files: str | None = None,
     files_dir: Path | None = None,
     prefix: str | None = None,
+    id_column: str | None = None,
 ) -> None:
     if files is not None:
         _run_files(
             mode, inp, config, out, preset, pii, omit, move_original, force, scope,
             hash_cols, hash_column, keep_pii, encrypt, index, files, files_dir, prefix,
+            id_column,
         )
         return
-    if files_dir is not None or prefix is not None:
-        raise JtkError("--files-dir と --prefix は --files と一緒に使ってください")
+    if files_dir is not None or prefix is not None or id_column is not None:
+        raise JtkError("--files-dir・--prefix・--id-column は --files と一緒に使ってください")
     if index is not None and not keep_pii:
         raise JtkError("--index は --keep-pii のときだけ使えます")
     if keep_pii and not encrypt:
@@ -430,7 +437,7 @@ def _run(
 
 def _run_files(
     mode, inp, config, out, preset, pii, omit, move_original, force, scope,
-    hash_cols, hash_column, keep_pii, encrypt, index, files, files_dir, prefix,
+    hash_cols, hash_column, keep_pii, encrypt, index, files, files_dir, prefix, id_column,
 ) -> None:
     """--files の組み合わせを検査し、設定ファイルの既定値を足して files_cli に渡す。"""
     from jtk.table.files_cli import run_files  # files_cli がこのモジュールの _write_atomic を使う
@@ -470,6 +477,7 @@ def _run_files(
         scope=scope,
         hash_cols=hash_cols,
         hash_column=hash_column,
+        id_col=id_column if id_column is not None else ID_COLUMN,
     )
 
 
@@ -488,11 +496,12 @@ def drop(
     files: Files = None,
     files_dir: FilesDir = None,
     prefix: Prefix = None,
+    id_column: IdColumn = None,
 ):
     """個人情報の列を消して書き出す。鍵は使わない。"""
     _run(
         "drop", input, config, out, preset, pii, omit, move_original, force, encrypt=encrypt,
-        files=files, files_dir=files_dir, prefix=prefix,
+        files=files, files_dir=files_dir, prefix=prefix, id_column=id_column,
     )
 
 
@@ -522,10 +531,11 @@ def hash(
     files: Files = None,
     files_dir: FilesDir = None,
     prefix: Prefix = None,
+    id_column: IdColumn = None,
 ):
     """メールアドレスの列をハッシュに置き換え、個人情報の列を消して書き出す。"""
     _run(
         "hash", input, config, out, preset, pii, omit, move_original, force, scope, hash_,
         hash_column, keep_pii=keep_pii, encrypt=encrypt, index=index,
-        files=files, files_dir=files_dir, prefix=prefix,
+        files=files, files_dir=files_dir, prefix=prefix, id_column=id_column,
     )

@@ -37,6 +37,7 @@ def run_files(
     scope: str | None = None,
     hash_cols: list[str] | None = None,
     hash_column: str | None = None,
+    id_col: str = ID_COLUMN,
 ) -> None:
     """どこで止まっても --out には何も書かない。書くのは検査がすべて済んでから。"""
     # 1. 組み合わせ（--keep-pii などは呼ぶ側で検査済み）
@@ -44,8 +45,10 @@ def run_files(
         raise JtkError("--files のときの入力は .xlsx だけです")
     if not inp.is_file():
         raise JtkError(f"入力 {inp.name} が見つかりません")
-    if ID_COLUMN in omit:
-        raise JtkError(f"--files のときは {ID_COLUMN} の列を消せません（--omit {ID_COLUMN}）")
+    if id_col in omit:
+        raise JtkError(f"--files のときは {id_col} の列を消せません（--omit {id_col}）")
+    if files_col == id_col:
+        raise JtkError(f"列 {id_col} は --files と --id-column の両方に指定されています")
     check_prefix(prefix)
     if not files_dir.is_dir():
         raise JtkError("--files-dir のフォルダが見つかりません")
@@ -79,14 +82,14 @@ def run_files(
         table.headers, mode=mode, preset=preset, hash_cols=hash_cols or [], pii=pii, omit=omit
     )
     removed_cols = roles.pii + roles.omit + ([roles.hash] if roles.hash else [])
-    if ID_COLUMN in removed_cols:
-        # 連番の名前は ID から作るので、ID は表に残す（設定ファイルの pii / omit も含めて止める）
-        raise JtkError(f"--files のときは {ID_COLUMN} の列を消せません")
+    if id_col in removed_cols:
+        # 連番の名前は ID の列から作るので、表に残す（設定ファイルの pii / omit も含めて止める）
+        raise JtkError(f"--files のときは {id_col} の列を消せません")
     if files_col in removed_cols:
         raise JtkError(f"列 {files_col} は --files と、消す列の両方に指定されています")
 
     # 4. 結びつけて、付帯情報を消す
-    attachments = plan_attachments(table, files_col, files_dir)
+    attachments = plan_attachments(table, files_col, files_dir, id_col)
     data: dict[int, bytes] = {}
     exts: dict[int, str] = {}
     for a in attachments:

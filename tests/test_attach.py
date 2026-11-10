@@ -94,6 +94,17 @@ def test_files_column_or_id_column_missing(tmp_path):
         plan_attachments(t2, "Q2", tmp_path)
 
 
+def test_id_column_can_be_chosen(tmp_path):
+    put(tmp_path, "a.jpg")
+    t = make([(7, BASE + "a.jpg")], headers=("番号", "Q2"))
+    assert plan_attachments(t, "Q2", tmp_path, id_col="番号")[0].number == "7"
+    with pytest.raises(JtkError, match="学籍"):
+        plan_attachments(t, "Q2", tmp_path, id_col="学籍")
+    bad = make([("x", BASE + "a.jpg")], headers=("番号", "Q2"))
+    with pytest.raises(JtkError, match="行 2: 番号 が整数ではありません"):
+        plan_attachments(bad, "Q2", tmp_path, id_col="番号")
+
+
 @pytest.mark.parametrize("p", ["a/b", "a\\b", "a:b", "", "a.", "a ", "a\x01", 'a"b', "a|b"])
 def test_check_prefix_rejects_bad_chars(p):
     with pytest.raises(JtkError):

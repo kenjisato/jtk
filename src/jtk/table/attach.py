@@ -37,7 +37,7 @@ def basename_from_url(url: str) -> str:
     return unquote(path.rsplit("/", 1)[-1])
 
 
-def _id_value(value: object, row: int) -> int:
+def _id_value(value: object, row: int, id_col: str) -> int:
     if isinstance(value, bool):
         pass
     elif isinstance(value, int):
@@ -46,7 +46,7 @@ def _id_value(value: object, row: int) -> int:
         return int(value)
     elif isinstance(value, str) and value.strip().isascii() and value.strip().isdigit():
         return int(value.strip())  # CSV では数値も文字列で届く
-    raise JtkError(f"行 {row}: ID が整数ではありません")
+    raise JtkError(f"行 {row}: {id_col} が整数ではありません")
 
 
 def _urls(cell: object) -> list[str]:
@@ -56,19 +56,21 @@ def _urls(cell: object) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
-def plan_attachments(table: Table, files_col: str, files_dir: Path) -> list[Attachment]:
-    for col in (ID_COLUMN, files_col):
+def plan_attachments(
+    table: Table, files_col: str, files_dir: Path, id_col: str = ID_COLUMN
+) -> list[Attachment]:
+    for col in (id_col, files_col):
         if col not in table.headers:
             raise JtkError(f"列「{col}」が見つかりません")
-    id_pos = table.headers.index(ID_COLUMN)
+    id_pos = table.headers.index(id_col)
     files_pos = table.headers.index(files_col)
 
     ids: list[int] = []
     seen: set[int] = set()
     for row, cells in zip(table.row_numbers, table.rows):
-        n = _id_value(cells[id_pos], row)
+        n = _id_value(cells[id_pos], row, id_col)
         if n in seen:
-            raise JtkError(f"行 {row}: ID が他の行と重複しています")
+            raise JtkError(f"行 {row}: {id_col} が他の行と重複しています")
         seen.add(n)
         ids.append(n)
     width = len(str(max(ids))) if ids else 1
