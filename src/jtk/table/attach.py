@@ -12,7 +12,7 @@ from jtk.errors import JtkError
 from jtk.table import Table
 
 ID_COLUMN = "ID"
-_BAD_PREFIX_CHARS = re.compile(r'[/\:*?"<>|\x00-\x1f\x7f]')
+_BAD_PREFIX_CHARS = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
 
 
 @dataclass
@@ -81,10 +81,10 @@ def plan_attachments(table: Table, files_col: str, files_dir: Path) -> list[Atta
         if len(urls) > 1:
             raise JtkError(f"行 {row}: 提出ファイルが複数あります（{len(urls)} 件）")
         name = basename_from_url(urls[0])
-        if name in ("", ".", "..") or "/" in name or "\\" in name:
+        if name in ("", ".", "..") or any(c in name for c in "/\\:"):
             raise JtkError(f"行 {row}: 提出ファイルの名前を URL から取り出せません")
         source = files_dir / name
-        if not source.is_file():
+        if source.parent != files_dir or not source.is_file():
             raise JtkError(f"行 {row}: 提出ファイルがフォルダの直下に見つかりません")
         plans.append(Attachment(index, row, source, str(ids[index]).zfill(width)))
     return plans

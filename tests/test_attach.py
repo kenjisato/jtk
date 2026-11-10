@@ -66,7 +66,7 @@ def test_two_urls_in_cell_rejected(tmp_path, sep):
     assert "行 2" in str(e.value) and "http" not in str(e.value)
 
 
-@pytest.mark.parametrize("bad", ["../a.jpg", "..%2Fa.jpg", "x%5Ca.jpg", "%2E%2E", "%2E", ""])
+@pytest.mark.parametrize("bad", ["../a.jpg", "..%2Fa.jpg", "x%5Ca.jpg", "%2E%2E", "%2E", "", "C%3Afoo.jpg", "%3A"])
 def test_unsafe_basename_rejected(tmp_path, bad):
     t = make([(1, BASE + bad if bad else BASE)])
     with pytest.raises(JtkError) as e:
@@ -94,7 +94,7 @@ def test_files_column_or_id_column_missing(tmp_path):
         plan_attachments(t2, "Q2", tmp_path)
 
 
-@pytest.mark.parametrize("p", ["a/b", "a\b", "a:b", "", "a.", "a ", "a\x01", 'a"b', "a|b"])
+@pytest.mark.parametrize("p", ["a/b", "a\\b", "a:b", "", "a.", "a ", "a\x01", 'a"b', "a|b"])
 def test_check_prefix_rejects_bad_chars(p):
     with pytest.raises(JtkError):
         check_prefix(p)
@@ -109,3 +109,8 @@ def test_output_names(tmp_path):
     t = make([(1, BASE + "a.jpg"), (2, ""), (10, BASE + "c.png")])
     plans = plan_attachments(t, "Q2", tmp_path)
     assert output_names("p", plans, {0: "jpg", 2: "png"}) == {0: "p-01.jpg", 2: "p-10.png"}
+
+
+def test_check_prefix_rejects_real_backslash():
+    with pytest.raises(JtkError):
+        check_prefix("a" + chr(92) + "b")
