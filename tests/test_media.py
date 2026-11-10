@@ -8,6 +8,7 @@ from pypdf.generic import (
     DictionaryObject,
     FloatObject,
     NameObject,
+    StreamObject,
     TextStringObject,
 )
 
@@ -156,3 +157,95 @@ def test_heic_and_garbage_rejected():
 def test_truncated_image_rejected():
     with pytest.raises(UnsupportedMedia):
         scrub(b"\xff\xd8\xff\xe0" + b"\x00" * 10)
+
+
+def test_jpeg_comment_xmp_iptc_not_rewritten():
+    buf = BytesIO()
+    Image.new("RGB", (8, 8), "red").save(buf, "JPEG", comment=b"FictionalSecret")
+    assert b"FictionalSecret" in buf.getvalue()
+    out, _ = scrub(buf.getvalue())
+    assert b"FictionalSecret" not in out
+    assert "comment" not in Image.open(BytesIO(out)).info
+
+
+def test_jpeg_xmp_and_iptc_removed():
+    buf = BytesIO()
+    Image.new("RGB", (8, 8), "red").save(
+        buf, "JPEG", xmp=b"<x:xmpmeta>FictionalXmp</x:xmpmeta>"
+    )
+    raw = buf.getvalue()
+    iptc = b"Photoshop 3.0\x008BIMFictionalIptc"
+    raw = raw[:2] + b"\xff\xed" + (len(iptc) + 2).to_bytes(2, "big") + iptc + raw[2:]
+    assert b"FictionalIptc" in raw
+    out, _ = scrub(raw)
+    assert b"FictionalXmp" not in out and b"FictionalIptc" not in out
+
+
+def test_png_palette_transparency_kept():
+    buf = BytesIO()
+    Image.new("P", (4, 4), 0).save(buf, "PNG", transparency=0)
+    out, _ = scrub(buf.getvalue())
+    assert "transparency" in Image.open(BytesIO(out)).info
+
+
+def test_pdf_file_attachment_annotation_removed():
+    w = PdfWriter()
+    page = w.add_blank_page(100, 100)
+    ef = w._add_object(DictionaryObject({NameObject("/Type"): NameObject("/EmbeddedFile")}))
+    fs = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Filespec"),
+            NameObject("/EF"): DictionaryObject({NameObject("/F"): ef}),
+        }
+    )
+    annot = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Annot"),
+            NameObject("/Subtype"): NameObject("/FileAttachment"),
+            NameObject("/Rect"): ArrayObject([FloatObject(v) for v in (0, 0, 10, 10)]),
+            NameObject("/FS"): w._add_object(fs),
+        }
+    )
+    page[NameObject("/Annots")] = ArrayObject([w._add_object(annot)])
+    buf = BytesIO()
+    w.write(buf)
+    assert b"/EmbeddedFile" in buf.getvalue()
+    out, _ = scrub(buf.getvalue())
+    assert b"/EmbeddedFile" not in out and b"/FileAttachment" not in out
+
+
+def test_pdf_page_and_xobject_xmp_removed():
+    w = PdfWriter()
+    page = w.add_blank_page(100, 100)
+
+    def xmp():
+        s = StreamObject()
+        s.set_data(b"<x:xmpmeta>FictionalXmp</x:xmpmeta>")
+        return w._add_object(s)
+
+    img = StreamObject()
+    img.set_data(b"\x00")
+    img[NameObject("/Subtype")] = NameObject("/Image")
+    img[NameObject("/Metadata")] = xmp()
+    inner = StreamObject()
+    inner.set_data(b"")
+    inner[NameObject("/Subtype")] = NameObject("/Form")
+    inner[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/Im"): w._add_object(img)})}
+    )
+    form = StreamObject()
+    form.set_data(b"")
+    form[NameObject("/Subtype")] = NameObject("/Form")
+    form[NameObject("/Metadata")] = xmp()
+    form[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/In"): w._add_object(inner)})}
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/Fm"): w._add_object(form)})}
+    )
+    page[NameObject("/Metadata")] = xmp()
+    buf = BytesIO()
+    w.write(buf)
+    assert b"FictionalXmp" in buf.getvalue()
+    out, _ = scrub(buf.getvalue())
+    assert b"FictionalXmp" not in out

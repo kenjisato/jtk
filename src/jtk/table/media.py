@@ -4,7 +4,7 @@ from io import BytesIO
 
 from PIL import Image, ImageOps
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import NameObject
+from pypdf.generic import ArrayObject, NameObject
 
 from jtk.errors import JtkError
 
@@ -39,6 +39,11 @@ def _scrub_image(data: bytes, fmt: str) -> bytes:
         img.load()
         icc = img.info.get("icc_profile")
         img = ImageOps.exif_transpose(img)  # 向きを画素に反映してから EXIF を捨てる
+        transparency = img.info.get("transparency")
+        # Pillow は保存時に info の comment / exif / xmp などを書き戻すので、全部捨てる
+        img.info.clear()
+        if transparency is not None:
+            img.info["transparency"] = transparency
         out = BytesIO()
         kwargs = {"quality": 95} if fmt == "JPEG" else {}
         if icc:
@@ -56,9 +61,12 @@ def _scrub_pdf(data: bytes) -> bytes:
             raise UnsupportedMedia("パスワード付きの PDF")
         writer = PdfWriter()
         for page in reader.pages:
-            new = writer.add_page(page)
-            new.pop("/AA", None)
-            _drop_annotation_actions(new)
+            # 複製前に読み取り側で除く（複製後だと、孤立した旧オブジェクトも書き出される）
+            page.pop("/AA", None)
+            page.pop("/Metadata", None)
+            _drop_annotation_actions(page)
+            _drop_xobject_metadata(page, set())
+            writer.add_page(page)
         # pypdf が既定で付ける Info（/Producer）も持たせない
         writer._root_object.pop("/Info", None)
         writer._info = None
@@ -71,9 +79,35 @@ def _scrub_pdf(data: bytes) -> bytes:
     return out.getvalue()
 
 
+_DROP_SUBTYPES = ("/FileAttachment", "/Sound", "/Movie", "/RichMedia", "/Screen")
+
+
 def _drop_annotation_actions(page) -> None:
+    kept = ArrayObject()
     for ref in page.get("/Annots") or []:
         annot = ref.get_object()
+        if annot.get("/Subtype") in _DROP_SUBTYPES:
+            continue
         for key in ("/A", "/AA"):
             if key in annot:
                 del annot[NameObject(key)]
+        kept.append(ref)
+    if "/Annots" in page:
+        page[NameObject("/Annots")] = kept
+
+
+def _drop_xobject_metadata(holder, seen: set) -> None:
+    """ページ・フォーム XObject の Resources から辿れる XObject の /Metadata (XMP) を除く。"""
+    res = holder.get("/Resources")
+    xobjects = res.get_object().get("/XObject") if res is not None else None
+    if xobjects is None:
+        return
+    for ref in xobjects.get_object().values():
+        obj = ref.get_object()
+        key = getattr(ref, "idnum", id(obj))
+        if key in seen:
+            continue
+        seen.add(key)
+        obj.pop("/Metadata", None)
+        if obj.get("/Subtype") == "/Form":
+            _drop_xobject_metadata(obj, seen)
