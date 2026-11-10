@@ -13,7 +13,7 @@ def table_with(*cells):
 
 
 def test_removes_zero_width_bidi_tag_and_control():
-    s = "図​は‮増加\U000E0041\U000E0042\x07です\n改行\tタブ"
+    s = "図\u200bは\u202e増加\U000E0041\U000E0042\x07です\n改行\tタブ"
     out, cleaned = strip_invisible(table_with(s))
     assert out.rows[0][0] == "図は増加です\n改行\tタブ"
     assert cleaned == [Cleaned(row=2, column="Q1", count=5)]
@@ -27,15 +27,15 @@ def test_crlf_survives():
 
 def test_range_boundaries():
     removed = [
-        "​", "‍", "⁠", "⁤", "﻿", "‪", "‮",
-        "⁦", "⁩", "‎", "‏", "؜", "\U000e0000",
+        "\u200b", "\u200d", "\u2060", "\u2064", "\ufeff", "\u202a", "\u202e",
+        "\u2066", "\u2069", "\u200e", "\u200f", "\u061c", "\U000e0000",
         "\U000e007f", "\x00", "\x1f", "\x7f", "\x9f",
     ]
     for ch in removed:
         out, cleaned = strip_invisible(table_with("a" + ch + "b"))
         assert out.rows[0][0] == "ab", hex(ord(ch))
         assert cleaned[0].count == 1
-    for ch in [" ", "⁥", " ", "　", "\U000e0080"]:
+    for ch in ["\u200a", "⁥", "\u00a0", "\u3000", "\U000e0080"]:
         out, cleaned = strip_invisible(table_with("a" + ch + "b"))
         assert out.rows[0][0] == "a" + ch + "b", hex(ord(ch))
         assert cleaned == []
@@ -43,7 +43,7 @@ def test_range_boundaries():
 
 def test_visible_text_and_non_strings_untouched():
     dt = datetime(2026, 1, 2, 3, 4)
-    cells = ["ＡＢＣ１２３　全角", "😀🎉", 42, 3.5, dt, None]
+    cells = ["ＡＢＣ１２３\u3000全角", "😀🎉", 42, 3.5, dt, None]
     out, cleaned = strip_invisible(table_with(*cells))
     assert out.rows[0] == cells
     assert cleaned == []
@@ -52,7 +52,7 @@ def test_visible_text_and_non_strings_untouched():
 def test_cleaned_per_cell_in_row_column_order_with_row_numbers():
     t = Table(
         headers=["A", "B"],
-        rows=[["x​", "y"], ["p​​", "q\x07"]],
+        rows=[["x\u200b", "y"], ["p\u200b\u200b", "q\x07"]],
         row_numbers=[5, 9],
     )
     out, cleaned = strip_invisible(t)
@@ -66,9 +66,9 @@ def test_cleaned_per_cell_in_row_column_order_with_row_numbers():
 
 
 def test_input_table_not_mutated():
-    t = table_with("a​b")
+    t = table_with("a\u200bb")
     out, _ = strip_invisible(t)
-    assert t.rows[0][0] == "a​b"
+    assert t.rows[0][0] == "a\u200bb"
     assert out is not t
     assert out.rows is not t.rows
     assert out.rows[0] is not t.rows[0]

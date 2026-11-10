@@ -8,8 +8,8 @@ from jtk.table import Table
 # 見える改行の一部なので消さない。Unicode 正規化はしない。
 _INVISIBLE = re.compile(
     "["
-    "​-‍⁠-⁤﻿"
-    "‪-‮⁦-⁩‎‏؜"
+    "\u200b-\u200d\u2060-\u2064\ufeff"
+    "\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c"
     "\U000e0000-\U000e007f"
     "\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f"
     "]"
