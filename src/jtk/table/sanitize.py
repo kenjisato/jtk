@@ -1,0 +1,46 @@
+import re
+from dataclasses import dataclass
+
+from jtk.table import Table
+
+# プロンプトインジェクション対策として、AI に読ませる前に目に見えない文字を消す。
+# 改行 \n・\t に加え \r も残す: Excel の改行が "\r\n" で届くことがあり、
+# 見える改行の一部なので消さない。Unicode 正規化はしない。
+_INVISIBLE = re.compile(
+    "["
+    "​-‍⁠-⁤﻿"
+    "‪-‮⁦-⁩‎‏؜"
+    "\U000e0000-\U000e007f"
+    "\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f"
+    "]"
+)
+
+
+@dataclass(frozen=True)
+class Cleaned:
+    row: int
+    column: str
+    count: int
+
+
+def strip_invisible(table: Table) -> tuple[Table, list[Cleaned]]:
+    """文字列セルから目に見えない文字を消した新しい表と、消したセルの記録を返す。"""
+    rows: list[list[object]] = []
+    cleaned: list[Cleaned] = []
+    for row_number, row in zip(table.row_numbers, table.rows):
+        new_row = list(row)
+        for i, cell in enumerate(new_row):
+            if not isinstance(cell, str):
+                continue
+            new, count = _INVISIBLE.subn("", cell)
+            if count:
+                new_row[i] = new
+                cleaned.append(Cleaned(row=row_number, column=table.headers[i], count=count))
+        rows.append(new_row)
+    out = Table(
+        headers=list(table.headers),
+        rows=rows,
+        row_numbers=list(table.row_numbers),
+        sheet_title=table.sheet_title,
+    )
+    return out, cleaned
