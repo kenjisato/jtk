@@ -450,9 +450,12 @@ def _run_files(
     for name, value in (("--files-dir", files_dir), ("--prefix", prefix), ("--out", out)):
         if value is None:
             raise JtkError(f"--files には {name} が要ります")
+    # 設定ファイルの move_original_dir は使わない（原本には触らない）
     settings = load_pii_settings(config) if config else PiiSettings()
-    if settings.move_original_dir is not None:
-        raise JtkError("--files のときは、設定ファイルの move_original_dir を使えません")
+    if mode == "hash":
+        scope = scope or settings.scope
+        hash_cols = hash_cols or ([settings.hash] if settings.hash else [])
+        hash_column = hash_column or settings.hash_column
     run_files(
         mode,
         inp,
@@ -464,9 +467,9 @@ def _run_files(
         files,
         files_dir,
         prefix,
-        scope=scope or settings.scope,
-        hash_cols=hash_cols or ([settings.hash] if settings.hash else []),
-        hash_column=hash_column or settings.hash_column,
+        scope=scope,
+        hash_cols=hash_cols,
+        hash_column=hash_column,
     )
 
 

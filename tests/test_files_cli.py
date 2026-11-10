@@ -328,3 +328,39 @@ def test_encrypted_input_is_read(src, tmp_path, monkeypatch):
     assert r.exit_code == 0, r.output
     assert sorted(p.name for p in out.iterdir()) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
     assert inp.read_bytes() == before
+
+
+def write_config(path, body):
+    path.write_text("[jtk.table.pii]\n" + body, encoding="utf-8")
+    return path
+
+
+def test_config_move_original_dir_is_ignored(xlsx, src, tmp_path):
+    inp = xlsx()
+    before = inp.read_bytes()
+    config = write_config(tmp_path / "jtk.toml", 'move_original_dir = "moved"\n')
+    out = tmp_path / "out"
+    r = run(*files_args(inp, src, out), "--config", config)
+    assert r.exit_code == 0, r.output
+    assert inp.read_bytes() == before
+    assert not (tmp_path / "moved").exists()
+    assert (out / "06-2.xlsx").exists()
+
+
+def test_config_hash_is_ignored_in_drop_mode(xlsx, src, tmp_path):
+    config = write_config(
+        tmp_path / "jtk.toml", f'hash = "メール"\nscope = "{SCOPE}"\nhash_column = "h"\n'
+    )
+    out = tmp_path / "out"
+    r = run(*files_args(xlsx(), src, out), "--config", config)
+    assert r.exit_code == 0, r.output
+    t = read_table(out / "06-2.xlsx")[0]
+    assert "メール" not in t.headers and "h" not in t.headers and "hash" not in t.headers
+
+
+def test_config_scope_used_in_hash_mode(master_key, xlsx, src, tmp_path):
+    config = write_config(tmp_path / "jtk.toml", f'scope = "{SCOPE}"\nhash_column = "h"\n')
+    out = tmp_path / "out"
+    r = run(*files_args(xlsx(), src, out, mode="hash"), "--config", config)
+    assert r.exit_code == 0, r.output
+    assert "h" in read_table(out / "06-2.xlsx")[0].headers and SCOPE in r.output
