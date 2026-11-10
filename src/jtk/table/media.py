@@ -196,7 +196,11 @@ def _keep_jpeg_segment(marker: int, payload: bytes) -> bool:
 
 
 def _strip_jpeg_segments(data: bytes) -> bytes:
-    """SOS までの区間をたどり、付帯情報の区間を除く。画像データには触らない。"""
+    """付帯情報の区間を除く。画像データには触らない。
+
+    SOS の後ろも、走査の間の区間（プログレッシブ）を同じ規則でたどり、最初の EOI で終える。
+    EOI より後ろ（MPO の副画像・付け足された JPEG）は捨てる。EOI が無いものは開けない扱い。
+    """
     if not data.startswith(b"\xff\xd8"):
         raise UnsupportedMedia("開けない PDF")
     out = bytearray(data[:2])
@@ -207,8 +211,8 @@ def _strip_jpeg_segments(data: bytes) -> bytes:
         while i + 1 < len(data) and data[i + 1] == 0xFF:  # 詰め物の 0xFF
             i += 1
         marker = data[i + 1]
-        if marker == 0xDA:  # SOS 以降は画像データ
-            out += data[i:]
+        if marker == 0xD9:  # EOI: ここまで
+            out += b"\xff\xd9"
             return bytes(out)
         if marker == 0x01 or 0xD0 <= marker <= 0xD7:  # 長さを持たないマーカー
             out += data[i:i + 2]
@@ -223,3 +227,18 @@ def _strip_jpeg_segments(data: bytes) -> bytes:
         if _keep_jpeg_segment(marker, data[i + 4:end]):
             out += data[i:end]
         i = end
+        if marker == 0xDA:  # 走査データ: 0xFF の次が 00（詰め）か RSTn なら続き、それ以外はマーカー
+            j = i
+            while True:
+                j = data.find(b"\xff", j)
+                if j < 0 or j + 1 >= len(data):
+                    raise UnsupportedMedia("開けない PDF")
+                nxt = data[j + 1]
+                if nxt == 0x00 or 0xD0 <= nxt <= 0xD7:
+                    j += 2
+                elif nxt == 0xFF:
+                    j += 1
+                else:
+                    break
+            out += data[i:j]
+            i = j

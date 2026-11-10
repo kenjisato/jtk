@@ -462,3 +462,69 @@ def test_decompression_bomb_reported_as_too_large(monkeypatch):
         with pytest.raises(UnsupportedMedia) as e:
             scrub(buf.getvalue())
         assert e.value.kind == "大きすぎる画像", limit
+
+
+def _exif_jpeg(artist: str, size=(8, 8), **kw) -> bytes:
+    exif = Image.Exif()
+    exif[0x013B] = artist
+    buf = BytesIO()
+    Image.new("RGB", size, "red").save(buf, "JPEG", exif=exif, **kw)
+    return buf.getvalue()
+
+
+def _scrubbed_image(src: bytes) -> bytes:
+    out, _ = scrub(src)
+    return out
+
+
+def test_pdf_embedded_mpo_secondary_frame_exif_removed():
+    exif = Image.Exif()
+    exif[0x013B] = "FictionalArtist"
+    buf = BytesIO()
+    Image.new("RGB", (8, 8), "red").save(
+        buf, "MPO", save_all=True, append_images=[Image.new("RGB", (8, 8), "blue")], exif=exif
+    )
+    raw = buf.getvalue()
+    assert raw.count(b"FictionalArtist") >= 2  # 主画像の後ろの枠にも入っている
+    out = _scrubbed_image(_pdf_with_jpeg(raw))
+    assert b"FictionalArtist" not in out
+    img = Image.open(BytesIO(_image_stream(out)))
+    img.load()
+    assert img.size == (8, 8)
+
+
+def test_pdf_embedded_jpeg_trailing_data_after_eoi_removed():
+    raw = _exif_jpeg("FictionalTrailer")
+    primary = _exif_jpeg("FictionalArtistOk")
+    primary = primary[:2] + primary[primary.index(b"\xff\xdb"):]  # APP1 を除いた主画像
+    src = _pdf_with_jpeg(primary + raw)
+    assert b"FictionalTrailer" in src
+    out = _scrubbed_image(src)
+    assert b"FictionalTrailer" not in out
+    data = _image_stream(out)
+    assert data.endswith(b"\xff\xd9")
+    Image.open(BytesIO(data)).load()
+
+
+def test_pdf_embedded_progressive_jpeg_comment_between_scans_removed():
+    buf = BytesIO()
+    Image.new("RGB", (16, 16), "red").save(buf, "JPEG", progressive=True)
+    raw = buf.getvalue()
+    first = raw.index(b"\xff\xda")
+    second = raw.index(b"\xff\xda", first + 2)
+    raw = raw[:second] + _segment(0xFE, b"FictionalScanComment") + raw[second:]
+    out = _scrubbed_image(_pdf_with_jpeg(raw))
+    assert b"FictionalScanComment" not in out
+    img = Image.open(BytesIO(_image_stream(out)))
+    img.load()
+    assert img.size == (16, 16)
+
+
+def test_pdf_embedded_jpeg_without_eoi_rejected():
+    buf = BytesIO()
+    Image.new("RGB", (8, 8), "red").save(buf, "JPEG")
+    raw = buf.getvalue()
+    assert raw.endswith(b"\xff\xd9")
+    with pytest.raises(UnsupportedMedia) as e:
+        scrub(_pdf_with_jpeg(raw[:-2], size=(8, 8)))
+    assert e.value.kind == "開けない PDF"
