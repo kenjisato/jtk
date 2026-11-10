@@ -38,6 +38,16 @@ Force = Annotated[bool, typer.Option("--force", help="既存のファイルを�
 Encrypt = Annotated[
     bool, typer.Option("--encrypt", help="出力をパスワード付きの xlsx にする（パスワードは画面で入力）")
 ]
+Files = Annotated[
+    Optional[str],
+    typer.Option("--files", help="提出ファイルの URL の列。--out はフォルダになる"),
+]
+FilesDir = Annotated[
+    Optional[Path], typer.Option("--files-dir", help="提出ファイルが同期されているフォルダ")
+]
+Prefix = Annotated[
+    Optional[str], typer.Option("--prefix", help="書き出すファイル名の頭（例: 06-2）")
+]
 
 
 def _same(a: Path, b: Path) -> bool:
@@ -279,7 +289,18 @@ def _run(
     keep_pii: bool = False,
     encrypt: bool = False,
     index: Path | None = None,
+    files: str | None = None,
+    files_dir: Path | None = None,
+    prefix: str | None = None,
 ) -> None:
+    if files is not None:
+        _run_files(
+            mode, inp, config, out, preset, pii, omit, move_original, force, scope,
+            hash_cols, hash_column, keep_pii, encrypt, index, files, files_dir, prefix,
+        )
+        return
+    if files_dir is not None or prefix is not None:
+        raise JtkError("--files-dir と --prefix は --files と一緒に使ってください")
     if index is not None and not keep_pii:
         raise JtkError("--index は --keep-pii のときだけ使えます")
     if keep_pii and not encrypt:
@@ -407,6 +428,48 @@ def _run(
         typer.echo(f"設定ファイル: {settings.source}")
 
 
+def _run_files(
+    mode, inp, config, out, preset, pii, omit, move_original, force, scope,
+    hash_cols, hash_column, keep_pii, encrypt, index, files, files_dir, prefix,
+) -> None:
+    """--files の組み合わせを検査し、設定ファイルの既定値を足して files_cli に渡す。"""
+    from jtk.table.files_cli import run_files  # files_cli がこのモジュールの _write_atomic を使う
+
+    conflicts = [
+        name
+        for name, given in (
+            ("--keep-pii", keep_pii),
+            ("--encrypt", encrypt),
+            ("--index", index is not None),
+            ("--move-original", move_original is not None),
+        )
+        if given
+    ]
+    if conflicts:
+        raise JtkError(f"--files は {' / '.join(conflicts)} と一緒に使えません")
+    for name, value in (("--files-dir", files_dir), ("--prefix", prefix), ("--out", out)):
+        if value is None:
+            raise JtkError(f"--files には {name} が要ります")
+    settings = load_pii_settings(config) if config else PiiSettings()
+    if settings.move_original_dir is not None:
+        raise JtkError("--files のときは、設定ファイルの move_original_dir を使えません")
+    run_files(
+        mode,
+        inp,
+        out,
+        preset or settings.preset,
+        settings.pii + (pii or []),
+        settings.omit + (omit or []),
+        force,
+        files,
+        files_dir,
+        prefix,
+        scope=scope or settings.scope,
+        hash_cols=hash_cols or ([settings.hash] if settings.hash else []),
+        hash_column=hash_column or settings.hash_column,
+    )
+
+
 @pii_app.command()
 @exit_on_error
 def drop(
@@ -419,9 +482,15 @@ def drop(
     move_original: MoveOriginal = None,
     force: Force = False,
     encrypt: Encrypt = False,
+    files: Files = None,
+    files_dir: FilesDir = None,
+    prefix: Prefix = None,
 ):
     """個人情報の列を消して書き出す。鍵は使わない。"""
-    _run("drop", input, config, out, preset, pii, omit, move_original, force, encrypt=encrypt)
+    _run(
+        "drop", input, config, out, preset, pii, omit, move_original, force, encrypt=encrypt,
+        files=files, files_dir=files_dir, prefix=prefix,
+    )
 
 
 @pii_app.command()
@@ -447,9 +516,13 @@ def hash(
         Optional[Path],
         typer.Option("--index", help="ID の一覧の出力先（--keep-pii のときだけ。名前の列を消した表）"),
     ] = None,
+    files: Files = None,
+    files_dir: FilesDir = None,
+    prefix: Prefix = None,
 ):
     """メールアドレスの列をハッシュに置き換え、個人情報の列を消して書き出す。"""
     _run(
         "hash", input, config, out, preset, pii, omit, move_original, force, scope, hash_,
         hash_column, keep_pii=keep_pii, encrypt=encrypt, index=index,
+        files=files, files_dir=files_dir, prefix=prefix,
     )

@@ -78,10 +78,10 @@ def _default_forms_rows():
 def forms_xlsx(tmp_path):
     from openpyxl import Workbook
 
-    def make(lang="en", rows=None, name="forms.xlsx", directory=None):
+    def make(lang="en", rows=None, name="forms.xlsx", directory=None, headers=None):
         wb = Workbook()
         ws = wb.active
-        ws.append(FORMS_HEADERS[lang])
+        ws.append(headers if headers is not None else FORMS_HEADERS[lang])
         for row in rows if rows is not None else _default_forms_rows():
             ws.append(row)
         path = (directory or tmp_path) / name
