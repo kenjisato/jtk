@@ -10,6 +10,7 @@ from pathlib import Path
 import typer
 
 from jtk import crypto, keys, prompt
+from jtk.table import ask as asker
 from jtk.errors import JtkError
 from jtk.table import secure_io
 from jtk.table.attach import ID_COLUMN, check_prefix, output_names, plan_attachments
@@ -26,20 +27,26 @@ FILE_NAME_KIND = "提出ファイルの名前"
 def run_files(
     mode: str,
     inp: Path,
-    out: Path,
+    out: Path | None,
     preset: str | None,
     pii: list[str],
     omit: list[str],
     force: bool,
-    files_col: str,
-    files_dir: Path,
-    prefix: str,
+    files_col: str | None,
+    files_dir: Path | None,
+    prefix: str | None,
     scope: str | None = None,
     hash_cols: list[str] | None = None,
     hash_column: str | None = None,
     id_col: str = ID_COLUMN,
+    base_args: list[str] | None = None,
 ) -> None:
-    """どこで止まっても --out には何も書かない。書くのは検査がすべて済んでから。"""
+    """どこで止まっても --out には何も書かない。書くのは検査がすべて済んでから。
+
+    base_args があれば、None の files_col / files_dir / prefix / out を画面で聞き、
+    書く前に確かめる。base_args は打ち直せる 1 行の、その 4 つを除いた部分。
+    """
+    ask = base_args is not None
     # 1. 組み合わせ（--keep-pii などは呼ぶ側で検査済み）
     if inp.suffix.lower() != ".xlsx":
         raise JtkError("--files のときの入力は .xlsx だけです")
@@ -47,22 +54,10 @@ def run_files(
         raise JtkError(f"入力 {inp.name} が見つかりません")
     if id_col in omit:
         raise JtkError(f"--files のときは {id_col} の列を消せません（--omit {id_col}）")
-    if files_col == id_col:
-        raise JtkError(f"列 {id_col} は --files と --id-column の両方に指定されています")
-    check_prefix(prefix)
-    if not files_dir.is_dir():
-        raise JtkError("--files-dir のフォルダが見つかりません")
     if mode == "hash" and not scope:
         raise JtkError("--scope か、設定ファイルの scope が要ります")
-
-    # 2. --out はフォルダ
-    if out.exists() and not out.is_dir():
-        raise JtkError("--files のときの --out はフォルダです。同じ名前のファイルがあります")
-    if _same(out, files_dir):
-        raise JtkError("--out が --files-dir と同じフォルダです")
-    table_out = out / f"{prefix}.xlsx"
-    if _same(table_out, inp):
-        raise JtkError(f"{table_out.name} が入力と同じ場所です")
+    if not ask:
+        _check_given(inp, files_col, files_dir, prefix, out, id_col)
 
     scope_key = master = None
     if mode == "hash":
@@ -76,6 +71,19 @@ def run_files(
         table, warnings = read_table(inp)
     for w in warnings:
         typer.echo(w, err=True)
+
+    if ask:
+        # 聞くのは表を読んでから（列を選ぶのに見出しが要る）。答えは聞いてから検査する
+        if files_col is None:
+            files_col = asker.ask_files_column(table)
+        if files_dir is None:
+            files_dir = asker.ask_files_dir(asker.guess_files_dir(table, files_col))
+        if out is None:
+            out = asker.ask_out()
+        if prefix is None:
+            prefix = asker.ask_prefix()
+        _check_given(inp, files_col, files_dir, prefix, out, id_col)
+    table_out = out / f"{prefix}.xlsx"
 
     hash_column = hash_column or "hash"
     roles = resolve_roles(
@@ -129,6 +137,21 @@ def run_files(
         lines.append("原本を直すか、その列を --omit で消してください。")
         raise JtkError("\n".join(lines))
 
+    if ask:
+        removed = roles.pii + roles.omit
+        asker.confirm_write(
+            [
+                f"入力の行数: {len(table.rows)}",
+                f"書き出すファイル: {len(names)} 件",
+                f"消す列: {', '.join(removed) if removed else 'なし'}",
+                f"書き出し先: {out}",
+            ],
+            asker.command_line(
+                [*base_args, "--files", files_col, "--files-dir", str(files_dir),
+                 "--prefix", prefix, "--out", str(out)]
+            ),
+        )
+
     # 7. 書く：ファイルを 1 つずつ、最後に表
     try:
         out.mkdir(parents=True, exist_ok=True)
@@ -163,6 +186,23 @@ def run_files(
     if leftovers:
         typer.echo(f"前回の残り {len(leftovers)} 件（消していません）")
     typer.echo("漏れの検査: 見つかりませんでした")
+
+
+def _check_given(
+    inp: Path, files_col: str, files_dir: Path, prefix: str, out: Path, id_col: str
+) -> None:
+    if files_col == id_col:
+        raise JtkError(f"列 {id_col} は --files と --id-column の両方に指定されています")
+    check_prefix(prefix)
+    if not files_dir.is_dir():
+        raise JtkError("--files-dir のフォルダが見つかりません")
+    # --out はフォルダ
+    if out.exists() and not out.is_dir():
+        raise JtkError("--files のときの --out はフォルダです。同じ名前のファイルがあります")
+    if _same(out, files_dir):
+        raise JtkError("--out が --files-dir と同じフォルダです")
+    if _same(out / f"{prefix}.xlsx", inp):
+        raise JtkError(f"{prefix}.xlsx が入力と同じ場所です")
 
 
 def _write_file(dest: Path, data: bytes, done: int) -> None:

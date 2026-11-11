@@ -49,6 +49,13 @@ FilesDir = Annotated[
 Prefix = Annotated[
     Optional[str], typer.Option("--prefix", help="書き出すファイル名の頭（例: 06-2）")
 ]
+Interactive = Annotated[
+    bool,
+    typer.Option(
+        "--interactive", "-i",
+        help="--files の足りないもの（列・フォルダ・prefix・--out）を画面で聞く",
+    ),
+]
 IdColumn = Annotated[
     Optional[str],
     typer.Option("--id-column", help="--files のファイル名に使う番号の列（既定 ID）"),
@@ -298,8 +305,9 @@ def _run(
     files_dir: Path | None = None,
     prefix: str | None = None,
     id_column: str | None = None,
+    interactive: bool = False,
 ) -> None:
-    if files is not None:
+    if files is not None or interactive:
         _run_files(
             mode, inp, config, out, preset, pii, omit, move_original, force, scope,
             hash_cols, hash_column, keep_pii, encrypt, index, files, files_dir, prefix,
@@ -454,9 +462,22 @@ def _run_files(
     ]
     if conflicts:
         raise JtkError(f"--files は {' / '.join(conflicts)} と一緒に使えません")
-    for name, value in (("--files-dir", files_dir), ("--prefix", prefix), ("--out", out)):
-        if value is None:
-            raise JtkError(f"--files には {name} が要ります")
+    missing = [
+        name
+        for name, value in (
+            ("--files", files), ("--files-dir", files_dir), ("--prefix", prefix), ("--out", out),
+        )
+        if value is None
+    ]
+    ask = bool(missing) and prompt._stdin_isatty()
+    if missing and not ask:
+        raise JtkError(
+            f"--files には {' / '.join(missing)} が要ります（画面から実行すると聞きます）"
+        )
+    # 打ち直せる 1 行は、設定ファイルの既定値を足す前の、打たれたものから作る
+    base_args = _base_args(
+        mode, inp, config, preset, pii, omit, force, scope, hash_cols, hash_column, id_column
+    ) if ask else None
     # 設定ファイルの move_original_dir は使わない（原本には触らない）
     settings = load_pii_settings(config) if config else PiiSettings()
     if mode == "hash":
@@ -478,7 +499,27 @@ def _run_files(
         hash_cols=hash_cols,
         hash_column=hash_column,
         id_col=id_column if id_column is not None else ID_COLUMN,
+        base_args=base_args,
     )
+
+
+def _base_args(
+    mode, inp, config, preset, pii, omit, force, scope, hash_cols, hash_column, id_column,
+) -> list[str]:
+    """コマンドラインで指定されたもの（--files などの 4 つを除く）を、打ち直せる形で並べる。"""
+    args = ["jtk", "table", "pii", mode, str(inp)]
+    for name, value in (
+        ("--config", config), ("--preset", preset), ("--scope", scope),
+        ("--hash-column", hash_column), ("--id-column", id_column),
+    ):
+        if value is not None:
+            args += [name, str(value)]
+    for name, values in (("--pii", pii), ("--omit", omit), ("--hash", hash_cols)):
+        for v in values or []:
+            args += [name, v]
+    if force:
+        args.append("--force")
+    return args
 
 
 @pii_app.command()
@@ -497,11 +538,13 @@ def drop(
     files_dir: FilesDir = None,
     prefix: Prefix = None,
     id_column: IdColumn = None,
+    interactive: Interactive = False,
 ):
     """個人情報の列を消して書き出す。鍵は使わない。"""
     _run(
         "drop", input, config, out, preset, pii, omit, move_original, force, encrypt=encrypt,
         files=files, files_dir=files_dir, prefix=prefix, id_column=id_column,
+        interactive=interactive,
     )
 
 
@@ -532,10 +575,12 @@ def hash(
     files_dir: FilesDir = None,
     prefix: Prefix = None,
     id_column: IdColumn = None,
+    interactive: Interactive = False,
 ):
     """メールアドレスの列をハッシュに置き換え、個人情報の列を消して書き出す。"""
     _run(
         "hash", input, config, out, preset, pii, omit, move_original, force, scope, hash_,
         hash_column, keep_pii=keep_pii, encrypt=encrypt, index=index,
         files=files, files_dir=files_dir, prefix=prefix, id_column=id_column,
+        interactive=interactive,
     )

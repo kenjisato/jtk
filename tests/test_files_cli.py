@@ -437,3 +437,89 @@ def test_chosen_id_column_must_stay(extra, numbered_xlsx, src, tmp_path):
     assert "番号" in r.output
     assert_no_secrets(r.output)
     assert_nothing_written(out)
+
+
+# --- 足りないものを画面で聞く（-i / --interactive） ---
+
+
+@pytest.fixture
+def tty(monkeypatch):
+    monkeypatch.setattr(prompt, "_stdin_isatty", lambda: True)
+    monkeypatch.delenv("OneDriveCommercial", raising=False)
+
+
+def run_input(text, *args):
+    return runner.invoke(app, ["table", "pii", *map(str, args)], input=text)
+
+
+def written(out):
+    return sorted(p.name for p in out.iterdir())
+
+
+def test_interactive_asks_everything(tty, xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    # 列は Enter で URL の列（Q2）、同期フォルダ・書き出し先・prefix を入れ、y で書く
+    r = run_input(f"\n{src}\n{out}\n06-2\ny\n", "drop", xlsx(), "--preset", "msforms", "-i")
+    assert r.exit_code == 0, r.output
+    assert written(out) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
+    assert "--files Q2" in r.output  # 同じことをする 1 行のコマンド
+    assert_no_secrets(r.output)
+
+
+def test_interactive_guesses_files_dir_from_url(tty, monkeypatch, xlsx, src, tmp_path):
+    od = tmp_path / "od"
+    synced = od / "Apps" / "Microsoft Forms" / "06-2" / "Q2"
+    synced.mkdir(parents=True)
+    for p in src.iterdir():
+        (synced / p.name).write_bytes(p.read_bytes())
+    monkeypatch.setenv("OneDriveCommercial", str(od))
+    out = tmp_path / "out"
+    r = run_input(f"\n\n{out}\n06-2\ny\n", "drop", xlsx(), "--preset", "msforms", "-i")
+    assert r.exit_code == 0, r.output
+    assert written(out) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
+
+
+def test_interactive_column_by_number(tty, xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run_input(f"7\n{src}\n{out}\n06-2\ny\n", "drop", xlsx(), "--preset", "msforms", "-i")
+    assert r.exit_code == 0, r.output
+    assert written(out) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
+
+
+def test_interactive_declined_writes_nothing(tty, xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run_input(f"\n{src}\n{out}\n06-2\nn\n", "drop", xlsx(), "--preset", "msforms", "-i")
+    assert r.exit_code == 1
+    assert_nothing_written(out)
+
+
+def test_interactive_reasks_bad_prefix_and_missing_dir(tty, xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    text = f"\n{tmp_path / 'nowhere'}\n\"{src}\"\n{out}\na/b\n06-2\ny\n"
+    r = run_input(text, "drop", xlsx(), "--preset", "msforms", "-i")
+    assert r.exit_code == 0, r.output
+    assert written(out) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
+
+
+def test_only_missing_items_are_asked(tty, xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run_input(f"{out}\ny\n", "drop", xlsx(), "--preset", "msforms",
+                  "--files", "Q2", "--files-dir", src, "--prefix", "06-2")
+    assert r.exit_code == 0, r.output
+    assert written(out) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
+
+
+def test_nothing_asked_when_all_given(tty, xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run_input("", *files_args(xlsx(), src, out))
+    assert r.exit_code == 0, r.output
+    assert written(out) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
+
+
+def test_interactive_without_tty_names_missing_options(xlsx, src, tmp_path):
+    out = tmp_path / "out"
+    r = run("drop", xlsx(), "--preset", "msforms", "-i")
+    assert r.exit_code == 1
+    for name in ("--files", "--files-dir", "--prefix", "--out"):
+        assert name in r.output
+    assert_nothing_written(out)
