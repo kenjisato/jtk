@@ -14,7 +14,7 @@ def _suffix(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix not in SUPPORTED_SUFFIXES:
         raise JtkError(
-            f"{path.name} は対応していない形式です（対応：{', '.join(SUPPORTED_SUFFIXES)}）"
+            f"{path.name} is not a supported format (supported: {', '.join(SUPPORTED_SUFFIXES)})"
         )
     return suffix
 
@@ -29,7 +29,7 @@ def _build(records) -> Table:
     try:
         _, head = next(it)
     except StopIteration:
-        raise JtkError("見出し行がありません") from None
+        raise JtkError("There is no header row") from None
     headers = ["" if h is None else str(h) for h in head]
     rows, numbers = [], []
     for number, row in it:
@@ -37,7 +37,7 @@ def _build(records) -> Table:
             continue
         row = list(row)
         if len(row) > len(headers):
-            raise JtkError(f"{number} 行目の列数が見出しより多くなっています")
+            raise JtkError(f"Row {number} has more columns than the header")
         row += [""] * (len(headers) - len(row))
         rows.append(row)
         numbers.append(number)
@@ -54,8 +54,8 @@ def sheet_warnings(wb: Workbook) -> list[str]:
     if len(wb.worksheets) <= 1:
         return []
     return [
-        f"シートが {len(wb.worksheets)} 枚あります。"
-        f"最初のシート「{wb.worksheets[0].title}」だけを読みます"
+        f"The workbook has {len(wb.worksheets)} sheets. "
+        f"Only the first sheet \"{wb.worksheets[0].title}\" is read"
     ]
 
 
@@ -81,7 +81,7 @@ def read_table(path: Path) -> tuple[Table, list[str]]:
         raise
     except Exception:
         # 例外の本文にセルの値が入ることがあるので連結しない
-        raise JtkError(f"{path.name} を表として読めません") from None
+        raise JtkError(f"Cannot read {path.name} as a table") from None
 
 
 def _write_csv(table: Table, path: Path) -> None:
@@ -114,4 +114,4 @@ def write_table(table: Table, path: Path) -> None:
             _write_xlsx(table, path)
     except Exception:
         # 例外の本文にセルの値が入ることがあるので連結しない
-        raise JtkError(f"{path.name} に書き込めません") from None
+        raise JtkError(f"Cannot write to {path.name}") from None

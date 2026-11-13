@@ -65,7 +65,7 @@ def test_xlsx_multiple_sheets_warns(tmp_path):
     wb.save(p)
     t, warnings = read_table(p)
     assert t.rows == [["a"]]
-    assert warnings == ["シートが 2 枚あります。最初のシート「first」だけを読みます"]
+    assert warnings == ["The workbook has 2 sheets. Only the first sheet \"first\" is read"]
 
 
 def test_blank_rows_skipped_and_row_numbers_kept(tmp_path):

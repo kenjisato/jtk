@@ -59,12 +59,12 @@ def test_guard_denies_read_of_roster(cfg):
 
 def test_guard_denies_any_file_under_protected_dir(cfg):
     reason = call("Read", cfg, file_path=str(cfg.root / "private" / "student-ids-PC1.xlsx"))
-    assert reason == "jtk guard: 守られたファイルです（private）"
+    assert reason == "jtk guard: protected file (private)"
 
 
 def test_guard_denies_grep_on_protected_dir(cfg):
     reason = call("Grep", cfg, pattern="abc", path=str(cfg.root / "private"))
-    assert reason == "jtk guard: 守られたファイルです（private）"
+    assert reason == "jtk guard: protected file (private)"
 
 
 def test_guard_allows_txt_in_student_dir(cfg):
@@ -73,18 +73,18 @@ def test_guard_allows_txt_in_student_dir(cfg):
 
 def test_guard_denies_bash_cat(cfg):
     reason = call("Bash", cfg, command="cat private/student-ids.xlsx")
-    assert reason == "jtk guard: 守られたファイルです（student-ids）"
+    assert reason == "jtk guard: protected file (student-ids)"
 
 
 def test_guard_denies_keep_pii_flag(cfg):
     reason = call("Bash", cfg, command="jtk table pii hash x.xlsx --keep-pii --encrypt")
-    assert reason == "jtk guard: 守られたファイルです（--keep-pii）"
+    assert reason == "jtk guard: protected file (--keep-pii)"
 
 
 def test_guard_windows_paths_case_insensitive(cfg):
     win = str(cfg.root).replace("/", "\\") + "\\PRIVATE\\student-ids.xlsx"
     reason = call("Read", cfg, file_path=win)
-    assert reason == "jtk guard: 守られたファイルです（private）"
+    assert reason == "jtk guard: protected file (private)"
 
 
 def test_cli_exit_code_2_on_deny(cli_runner, cfg):
@@ -93,7 +93,7 @@ def test_cli_exit_code_2_on_deny(cli_runner, cfg):
         "tool_input": {"file_path": str(cfg.root / "private" / "student-ids.xlsx")},
     })
     assert r.exit_code == 2
-    assert "jtk guard: 守られたファイルです（private）" in r.stderr
+    assert "jtk guard: protected file (private)" in r.stderr
 
 
 def test_cli_exit_0_without_config(cli_runner, tmp_path):
@@ -110,7 +110,7 @@ def test_cli_exit_0_without_config(cli_runner, tmp_path):
 
 def test_guard_denies_docx_deep_in_student_dir(cfg):
     reason = call("Edit", cfg, file_path=str(cfg.root / "B25" / "abcd" / "sub" / "計画.DOCX"))
-    assert reason == "jtk guard: 守られたファイルです（B25/**/*.docx）"
+    assert reason == "jtk guard: protected file (B25/**/*.docx)"
 
 
 def test_guard_denies_pdf_directly_in_cohort_dir(cfg):
@@ -130,7 +130,7 @@ def test_guard_relative_path_resolved_against_cwd(cfg):
 
 def test_guard_dotdot_is_collapsed(cfg):
     reason = call("Read", cfg, file_path=str(cfg.root / "B25" / ".." / "private" / "x"))
-    assert reason == "jtk guard: 守られたファイルです（private）"
+    assert reason == "jtk guard: protected file (private)"
 
 
 def test_guard_forward_slash_windows_path(cfg):
@@ -162,7 +162,7 @@ def test_guard_denies_grep_inside_protected_dir(cfg):
 
 
 def test_guard_grep_without_path_uses_cwd(cfg):
-    assert call("Grep", cfg, cwd=cfg.root / "private", pattern="abc") == "jtk guard: 守られたファイルです（private）"
+    assert call("Grep", cfg, cwd=cfg.root / "private", pattern="abc") == "jtk guard: protected file (private)"
     assert call("Glob", cfg, cwd=cfg.root / "_inbox", pattern="*") is not None
     assert call("Grep", cfg, pattern="abc") == SEARCH_ROOT_REASON
 
@@ -173,9 +173,9 @@ def test_guard_grep_allowed_on_other_dir(cfg):
 
 
 def test_guard_denies_grep_pattern_and_glob_words(cfg):
-    assert call("Glob", cfg, pattern="private/**", path=str(cfg.root / "B25")) == "jtk guard: 守られたファイルです（private/）"
-    assert call("Glob", cfg, pattern="**/*.PDF", path=str(cfg.root / "B25")) == "jtk guard: 守られたファイルです（.pdf）"
-    assert call("Grep", cfg, pattern="abc", glob="*.docx", path=str(cfg.root / "B25")) == "jtk guard: 守られたファイルです（.docx）"
+    assert call("Glob", cfg, pattern="private/**", path=str(cfg.root / "B25")) == "jtk guard: protected file (private/)"
+    assert call("Glob", cfg, pattern="**/*.PDF", path=str(cfg.root / "B25")) == "jtk guard: protected file (.pdf)"
+    assert call("Grep", cfg, pattern="abc", glob="*.docx", path=str(cfg.root / "B25")) == "jtk guard: protected file (.docx)"
 
 
 # --- Bash / PowerShell ---
@@ -183,7 +183,7 @@ def test_guard_denies_grep_pattern_and_glob_words(cfg):
 
 def test_guard_command_words_case_insensitive(cfg):
     assert call("PowerShell", cfg, command="Get-Content PRIVATE\\Student-IDs.xlsx")
-    assert call("Bash", cfg, command="ls _INBOX") == "jtk guard: 守られたファイルです（_inbox）"
+    assert call("Bash", cfg, command="ls _INBOX") == "jtk guard: protected file (_inbox)"
 
 
 def test_guard_allows_harmless_command(cfg):
@@ -298,7 +298,7 @@ def test_cli_reads_utf8_japanese_path(cli_runner, cfg):
     }
     r = run_guard(cli_runner, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
     assert r.exit_code == 2
-    assert "（private）" in r.stderr and "名簿" not in r.stderr
+    assert "(private)" in r.stderr and "名簿" not in r.stderr
 
 
 # --- fix round 1 (R11, R12, reason without names) ---
@@ -362,15 +362,15 @@ def test_guard_search_ancestor_of_nested_protected_dir_is_denied(tmp_path):
 
 def test_guard_reason_omits_name_under_whole_folder_entry(cfg):
     reason = call("Read", cfg, file_path=str(cfg.root / "_inbox" / "架空太郎_計画書.docx"))
-    assert reason == "jtk guard: 守られたファイルです（_inbox）"
+    assert reason == "jtk guard: protected file (_inbox)"
     assert "架空太郎" not in reason
     reason = call("Glob", cfg, pattern="*", path=str(cfg.root / "_inbox" / "架空花子"))
-    assert reason == "jtk guard: 守られたファイルです（_inbox）"
+    assert reason == "jtk guard: protected file (_inbox)"
 
 
 def test_guard_reason_reports_pattern_not_path(cfg):
     reason = call("Read", cfg, file_path=str(cfg.root / "B25" / "abcd" / "架空太郎.pdf"))
-    assert reason == "jtk guard: 守られたファイルです（B25/**/*.pdf）"
+    assert reason == "jtk guard: protected file (B25/**/*.pdf)"
 
 
 @pytest.mark.parametrize("key,value", [
@@ -402,7 +402,7 @@ def test_cli_unexpected_error_fails_closed(cli_runner, cfg, monkeypatch):
     monkeypatch.setattr(jtk.guard, "decide", boom)
     r = run_guard(cli_runner, {"cwd": str(cfg.root), "tool_name": "Bash", "tool_input": {"command": "ls"}})
     assert r.exit_code == 2
-    assert r.stderr == "jtk guard: 判定できません\n"
+    assert r.stderr == "jtk guard: cannot decide\n"
 
 
 # --- final review fixes ---
@@ -430,7 +430,7 @@ def test_segments_keeps_posix_paths_off_windows():
 def test_guard_denies_git_bash_style_path(cfg, prefix):
     drive, rest = str(cfg.root).replace("\\", "/").split(":/", 1)
     path = prefix.format(d=drive.lower()) + rest + "/private/student-ids.xlsx"
-    assert call("Read", cfg, file_path=path) == "jtk guard: 守られたファイルです（private）"
+    assert call("Read", cfg, file_path=path) == "jtk guard: protected file (private)"
 
 
 def _readme_guard_toml() -> str:

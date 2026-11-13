@@ -45,7 +45,7 @@ def test_string_ids_from_csv_accepted(tmp_path):
 def test_subdirectory_not_searched(tmp_path):
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "a.jpg").write_bytes(b"x")
-    with pytest.raises(JtkError, match="行 2"):
+    with pytest.raises(JtkError, match="Row 2"):
         plan_attachments(make([(1, BASE + "a.jpg")]), "Q2", tmp_path)
 
 
@@ -54,7 +54,7 @@ def test_missing_file_message_has_row_only(tmp_path):
     with pytest.raises(JtkError) as e:
         plan_attachments(t, "Q2", tmp_path)
     msg = str(e.value)
-    assert "行 2" in msg and "架空" not in msg and "http" not in msg
+    assert "Row 2" in msg and "架空" not in msg and "http" not in msg
 
 
 @pytest.mark.parametrize("sep", [";", "\n"])
@@ -63,7 +63,7 @@ def test_two_urls_in_cell_rejected(tmp_path, sep):
     t = make([(1, BASE + "a.jpg" + sep + BASE + "b.jpg")])
     with pytest.raises(JtkError) as e:
         plan_attachments(t, "Q2", tmp_path)
-    assert "行 2" in str(e.value) and "http" not in str(e.value)
+    assert "Row 2" in str(e.value) and "http" not in str(e.value)
 
 
 @pytest.mark.parametrize("bad", ["../a.jpg", "..%2Fa.jpg", "x%5Ca.jpg", "%2E%2E", "%2E", "", "C%3Afoo.jpg", "%3A"])
@@ -71,7 +71,7 @@ def test_unsafe_basename_rejected(tmp_path, bad):
     t = make([(1, BASE + bad if bad else BASE)])
     with pytest.raises(JtkError) as e:
         plan_attachments(t, "Q2", tmp_path)
-    assert "行 2" in str(e.value) and "http" not in str(e.value)
+    assert "Row 2" in str(e.value) and "http" not in str(e.value)
 
 
 @pytest.mark.parametrize(
@@ -81,7 +81,7 @@ def test_unsafe_basename_rejected(tmp_path, bad):
 def test_id_blank_noninteger_duplicate_rejected(tmp_path, ids, row):
     put(tmp_path, "a.jpg")
     t = make([(i, BASE + "a.jpg") for i in ids])
-    with pytest.raises(JtkError, match=f"行 {row}"):
+    with pytest.raises(JtkError, match=f"Row {row}"):
         plan_attachments(t, "Q2", tmp_path)
 
 
@@ -101,7 +101,7 @@ def test_id_column_can_be_chosen(tmp_path):
     with pytest.raises(JtkError, match="学籍"):
         plan_attachments(t, "Q2", tmp_path, id_col="学籍")
     bad = make([("x", BASE + "a.jpg")], headers=("番号", "Q2"))
-    with pytest.raises(JtkError, match="行 2: 番号 が整数ではありません"):
+    with pytest.raises(JtkError, match="Row 2: 番号 is not an integer"):
         plan_attachments(bad, "Q2", tmp_path, id_col="番号")
 
 

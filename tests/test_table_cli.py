@@ -79,8 +79,8 @@ def test_drop_works_without_keyring(forms_xlsx, broken_keyring, tmp_path):
     out = tmp_path / "o.xlsx"
     r = run("drop", forms_xlsx(), "--preset", "msforms", "--out", out)
     assert r.exit_code == 0, r.output
-    assert "312e56e9" not in r.output and "鍵の指紋" not in r.output
-    assert "スコープ" not in r.output
+    assert "312e56e9" not in r.output and "Key fingerprint" not in r.output
+    assert "Scope" not in r.output
 
 
 def test_hash_msforms_csv(forms_csv, master_key, tmp_path):
@@ -118,7 +118,7 @@ def test_leak_writes_nothing_and_hides_name(cmd, forms_xlsx, master_key, tmp_pat
     extra = ["--scope", SCOPE] if cmd == "hash" else []
     r = run(cmd, inp, "--preset", "msforms", "--out", out, *extra)
     assert r.exit_code == 1
-    assert "行 3 / 列 Q1 / " in r.output
+    assert "Row 3 / column Q1 / " in r.output
     for s in ("架空", "太郎", "taro"):
         assert s not in r.output
     assert_untouched(inp, out)
@@ -181,7 +181,7 @@ def test_move_failure_removes_output(forms_xlsx, tmp_path, monkeypatch):
     _patch_replace(monkeypatch, lambda s, d: s == os.fspath(inp), PermissionError("locked"))
     r = run("drop", inp, "--preset", "msforms", "--out", out, "--move-original", moved)
     assert r.exit_code == 1
-    assert "原本を移せませんでした" in r.output
+    assert "Could not move the original" in r.output
     assert_untouched(inp, out, before)
     assert not moved.exists()
     assert list(moved.parent.glob("*")) == []
@@ -386,7 +386,7 @@ def test_empty_hash_cell_writes_nothing(forms_xlsx, master_key, tmp_path):
     out = tmp_path / "o.xlsx"
     r = run("hash", inp, "--preset", "msforms", "--scope", SCOPE, "--out", out)
     assert r.exit_code == 1
-    assert "行 3" in r.output
+    assert "rows 3" in r.output
     assert_untouched(inp, out)
 
 

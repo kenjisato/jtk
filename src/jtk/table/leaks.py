@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from jtk.table import Table
 from jtk.table.pii import Roles
 
-EMAIL_KIND = "メールアドレスの形"
+EMAIL_KIND = "email address pattern"
 MIN_LENGTH = 4
 _EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 
@@ -38,10 +38,10 @@ def collect_needles(original: Table, roles: Roles) -> dict[str, str]:
             if cell is None or str(cell) == "":
                 continue
             text = str(cell)
-            add(text, f"{column} の値")
+            add(text, f"value of {column}")
             folded = unicodedata.normalize("NFKC", text)
             if "@" in folded:
-                add(folded.split("@", 1)[0], f"{column} の @ より前")
+                add(folded.split("@", 1)[0], f"part of {column} before the @")
     return needles
 
 

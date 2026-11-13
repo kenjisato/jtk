@@ -10,7 +10,7 @@ import unicodedata
 from jtk.errors import JtkError
 
 _KEY_BYTES = 32
-_BAD_KEY = "親鍵の形式が正しくありません（32 バイトの base64url）"
+_BAD_KEY = "The master key is not valid (expected 32 bytes, base64url)"
 
 
 def _hmac(key: bytes, message: str) -> bytes:
@@ -41,7 +41,7 @@ def decode_master_key(text: str) -> bytes:
 def derive_scope_key(master: bytes, scope: str) -> bytes:
     scope = unicodedata.normalize("NFC", scope).strip()
     if not scope:
-        raise JtkError("スコープが空です")
+        raise JtkError("The scope is empty")
     return _hmac(master, "jtk:pii-hash:v1:" + scope)
 
 

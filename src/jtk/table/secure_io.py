@@ -18,14 +18,14 @@ from jtk.table.io import _build, _read_xlsx, _write_xlsx
 
 class WrongPassword(JtkError):
     def __init__(self) -> None:
-        super().__init__("パスワードが違います")
+        super().__init__("Wrong password")
 
 
 def _decrypt(path: Path, password: str) -> BytesIO:
     with path.open("rb") as fp:
         office = msoffcrypto.OfficeFile(fp)
         if not office.is_encrypted():
-            raise JtkError(f"{path.name} にパスワードがかかっていません")
+            raise JtkError(f"{path.name} is not password-protected")
         try:
             office.load_key(password=password)
             plain = BytesIO()
@@ -56,7 +56,7 @@ def read_encrypted_xlsx(path: Path, password: str) -> Table:
         raise
     except Exception:
         # 例外の本文にセルの値が入ることがあるので連結しない
-        raise JtkError(f"{path.name} を表として読めません") from None
+        raise JtkError(f"Cannot read {path.name} as a table") from None
 
 
 def is_encrypted(path: Path) -> bool:
@@ -76,7 +76,7 @@ def read_encrypted_table(path: Path, password: str) -> tuple[Table, list[str]]:
     except JtkError:
         raise
     except Exception:
-        raise JtkError(f"{path.name} を表として読めません") from None
+        raise JtkError(f"Cannot read {path.name} as a table") from None
 
 
 def read_workbook(path: Path, password: str | None) -> tuple[Table, Workbook]:
@@ -98,7 +98,7 @@ def read_workbook(path: Path, password: str | None) -> tuple[Table, Workbook]:
     except JtkError:
         raise
     except Exception:
-        raise JtkError(f"{path.name} を表として読めません") from None
+        raise JtkError(f"Cannot read {path.name} as a table") from None
 
 
 def write_encrypted_xlsx(table: Table, path: Path, password: str) -> None:
@@ -123,7 +123,7 @@ def _encrypt_to(path: Path, password: str, write_plain: Callable[[BytesIO], None
         os.replace(tmp_name, path)
         tmp_name = None
     except Exception:
-        raise JtkError(f"{path.name} に書き込めません") from None
+        raise JtkError(f"Cannot write to {path.name}") from None
     finally:
         if tmp_name is not None:
             try:

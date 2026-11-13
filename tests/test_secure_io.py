@@ -26,7 +26,7 @@ def test_file_is_not_plain_zip(tmp_path):
 def test_wrong_password(tmp_path):
     p = tmp_path / "r.xlsx"
     write_encrypted_xlsx(Table(["姓"], [["架空"]], [2]), p, "pw")
-    with pytest.raises(WrongPassword, match="パスワードが違います"):
+    with pytest.raises(WrongPassword, match="Wrong password"):
         read_encrypted_xlsx(p, "nope")
 
 
@@ -34,7 +34,7 @@ def test_plain_xlsx_is_rejected(tmp_path):
     # パスワードなしの xlsx は対応表として受け付けない
     p = tmp_path / "plain.xlsx"
     write_table(Table(["姓"], [["架空"]], [2]), p)
-    with pytest.raises(JtkError, match="パスワードがかかっていません"):
+    with pytest.raises(JtkError, match="not password-protected"):
         read_encrypted_xlsx(p, "pw")
 
 

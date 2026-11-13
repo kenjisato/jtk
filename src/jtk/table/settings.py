@@ -37,11 +37,11 @@ def load_pii_settings(path: Path) -> PiiSettings:
         with open(path, "rb") as f:
             data = tomllib.load(f)
     except FileNotFoundError:
-        raise JtkError(f"設定ファイル {name} が見つかりません") from None
+        raise JtkError(f"Settings file {name} not found") from None
     except OSError:
-        raise JtkError(f"設定ファイル {name} を読めません") from None
+        raise JtkError(f"Cannot read settings file {name}") from None
     except (tomllib.TOMLDecodeError, UnicodeDecodeError):
-        raise JtkError(f"設定ファイル {name} を TOML として読めません") from None
+        raise JtkError(f"Cannot read settings file {name} as TOML") from None
 
     node = data
     for i, key in enumerate(("jtk", "table", "pii")):
@@ -50,17 +50,17 @@ def load_pii_settings(path: Path) -> PiiSettings:
         node = node[key]
         if not isinstance(node, dict):
             dotted = ".".join(("jtk", "table", "pii")[: i + 1])
-            raise JtkError(f"設定ファイル {name}: [{dotted}] は表でなければなりません")
+            raise JtkError(f"Settings file {name}: [{dotted}] must be a table")
 
     for key, value in node.items():
         if key in _STR_KEYS:
             if not isinstance(value, str):
-                raise JtkError(f"設定ファイル {name}: {key} は文字列でなければなりません")
+                raise JtkError(f"Settings file {name}: {key} must be a string")
         elif key in _LIST_KEYS:
             if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-                raise JtkError(f"設定ファイル {name}: {key} は文字列の配列でなければなりません")
+                raise JtkError(f"Settings file {name}: {key} must be a list of strings")
         else:
-            raise JtkError(f"設定ファイル {name}: 知らないキー {key} があります")
+            raise JtkError(f"Settings file {name}: unknown key {key}")
 
     s = PiiSettings(source=path)
     for key in ("preset", "scope", "hash", "hash_column", "stem_replace"):
@@ -85,36 +85,36 @@ def load_pii_settings(path: Path) -> PiiSettings:
             or out_name.lower().endswith((".xlsx", ".csv"))
         ):
             raise JtkError(
-                f"設定ファイル {name}: out_name には {{stem}} だけを使い、"
-                "区切り文字や拡張子を入れないでください"
+                f"Settings file {name}: use only {{stem}} in out_name, "
+                "with no separators or extension"
             )
         s.out_name = out_name
 
     has_pattern = "stem_pattern" in node
     if has_pattern != ("stem_replace" in node):
         missing = "stem_replace" if has_pattern else "stem_pattern"
-        raise JtkError(f"設定ファイル {name}: stem_pattern と stem_replace は両方必要です（{missing} がありません）")
+        raise JtkError(f"Settings file {name}: stem_pattern and stem_replace are both required ({missing} is missing)")
     if has_pattern:
         try:
             s.stem_pattern = re.compile(unicodedata.normalize("NFC", node["stem_pattern"]))
         except re.error:
-            raise JtkError(f"設定ファイル {name}: stem_pattern が正規表現として正しくありません") from None
+            raise JtkError(f"Settings file {name}: stem_pattern is not a valid regular expression") from None
     return s
 
 
 def output_path(settings: PiiSettings, input_path: Path) -> Path:
     if settings.out_dir is None:
-        raise JtkError("出力先がありません。--out か設定ファイルの out_dir を指定してください")
+        raise JtkError("No output location. Give --out or out_dir in the settings file")
     stem = unicodedata.normalize("NFC", input_path.stem)
     if settings.stem_pattern is not None:
         if not settings.stem_pattern.search(stem):
-            raise JtkError("入力のファイル名が stem_pattern に一致しません")
+            raise JtkError("The input file name does not match stem_pattern")
         try:
             stem = settings.stem_pattern.sub(settings.stem_replace, stem, count=1)
         except (re.error, IndexError):
-            raise JtkError("stem_replace が正しくありません（存在しないグループの参照など）") from None
+            raise JtkError("stem_replace is not valid (for example, it refers to a group that does not exist)") from None
         if not stem or "/" in stem or "\\" in stem:
-            raise JtkError("stem_pattern で書き換えたファイル名が空か、区切り文字を含みます")
+            raise JtkError("The file name rewritten by stem_pattern is empty or contains a separator")
     return settings.out_dir / (settings.out_name.replace("{stem}", stem) + input_path.suffix)
 
 

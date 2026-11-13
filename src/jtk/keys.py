@@ -16,16 +16,16 @@ SERVICE = "jtk"
 USERNAME = "master"
 
 KEY_MISSING_MESSAGE = (
-    "この PC には jtk の親鍵がありません。Bitwarden に保存した親鍵をコピーし、"
-    "`jtk key set` で登録してください。初めて使うなら `jtk key new` で作ります。"
+    "This PC has no jtk master key. Copy the master key saved in Bitwarden "
+    "and register it with `jtk key set`. If this is your first time, create one with `jtk key new`."
 )
 _KEYRING_UNAVAILABLE = (
-    "この PC では鍵保管庫を使えません。鍵保管庫の設定を確かめたうえで、"
-    "Bitwarden に保存した親鍵をコピーし、`jtk key set` で登録してください。"
-    "初めて使うなら `jtk key new` で作ります。"
+    "The key store cannot be used on this PC. Check the key store settings, then copy "
+    "the master key saved in Bitwarden and register it with `jtk key set`. "
+    "If this is your first time, create one with `jtk key new`."
 )
 
-app = typer.Typer(help="親鍵の管理", pretty_exceptions_enable=False)
+app = typer.Typer(help="Manage the master key", pretty_exceptions_enable=False)
 
 
 def _read() -> str | None:
@@ -52,38 +52,38 @@ def load_master_key() -> bytes:
 @app.command()
 @exit_on_error
 def new() -> None:
-    """親鍵を新しく作り、この PC の鍵保管庫に置く。"""
+    """Create a new master key and store it in this PC's key store."""
     if _read() is not None:
         raise JtkError(
-            "この PC にはすでに親鍵があります。上書きする場合は `jtk key set --force` を使ってください。"
+            "This PC already has a master key. To overwrite it, use `jtk key set --force`."
         )
     key = generate_master_key()
     text = encode_master_key(key)
     _write(text)
-    typer.echo("親鍵を作り、この PC の鍵保管庫に置きました。")
-    typer.echo("次の親鍵は今回しか表示しません。いま Bitwarden に保存してください。")
+    typer.echo("Created a master key and stored it in this PC's key store.")
+    typer.echo("The master key below is shown only this once. Save it in Bitwarden now.")
     typer.echo(text)
-    typer.echo(f"指紋: {fingerprint(key)}")
-    typer.echo("別の PC では、保存した親鍵を `jtk key set` で登録します。")
+    typer.echo(f"Fingerprint: {fingerprint(key)}")
+    typer.echo("On another PC, register the saved master key with `jtk key set`.")
 
 
 @app.command()
 @exit_on_error
 def set(
-    force: bool = typer.Option(False, "--force", help="既存の親鍵を上書きする"),
+    force: bool = typer.Option(False, "--force", help="Overwrite the existing master key"),
 ) -> None:
-    """Bitwarden に保存した親鍵を、この PC の鍵保管庫に登録する。"""
+    """Register the master key saved in Bitwarden in this PC's key store."""
     if _read() is not None and not force:
         raise JtkError(
-            "この PC にはすでに親鍵があります。上書きする場合は `--force` を付けてください。"
+            "This PC already has a master key. To overwrite it, add `--force`."
         )
-    key = decode_master_key(typer.prompt("親鍵", hide_input=True))
+    key = decode_master_key(typer.prompt("Master key", hide_input=True))
     _write(encode_master_key(key))
-    typer.echo(f"親鍵を登録しました。指紋: {fingerprint(key)}")
+    typer.echo(f"Master key registered. Fingerprint: {fingerprint(key)}")
 
 
 @app.command("fingerprint")
 @exit_on_error
 def show_fingerprint() -> None:
-    """親鍵の指紋（照合用の 8 桁）を表示する。"""
+    """Show the master key fingerprint (8 characters, for checking)."""
     typer.echo(fingerprint(load_master_key()))

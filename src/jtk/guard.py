@@ -22,14 +22,14 @@ import typer
 from jtk.errors import JtkError
 
 CONFIG_RELPATH = Path(".claude") / "jtk-guard.toml"
-REASON = "jtk guard: 守られたファイルです（{}）"
+REASON = "jtk guard: protected file ({})"
 SEARCH_ROOT_REASON = (
-    "jtk guard: この場所の下には守られたフォルダがあります。"
-    "守られたフォルダの外を指す path を指定して検索してください"
+    "jtk guard: this location contains a protected folder. "
+    "Search again with a path that points outside the protected folders"
 )
-PATTERN_REASON = "jtk guard: 検索パターンに .. や絶対パスは使えません。path で検索先を指定してください"
-BAD_INPUT_REASON = "jtk guard: 標準入力を JSON として読めません"
-UNDECIDABLE_REASON = "jtk guard: 判定できません"
+PATTERN_REASON = "jtk guard: search patterns cannot contain .. or absolute paths. Use path to choose where to search"
+BAD_INPUT_REASON = "jtk guard: cannot read standard input as JSON"
+UNDECIDABLE_REASON = "jtk guard: cannot decide"
 
 FILE_TOOLS = {
     "Read": "file_path",
@@ -63,7 +63,7 @@ def load_guard_config(start: Path) -> GuardConfig | None:
 
 
 def _parse_config(path: Path, root: Path) -> GuardConfig:
-    malformed = JtkError("jtk guard: 設定ファイル .claude/jtk-guard.toml の形が正しくありません")
+    malformed = JtkError("jtk guard: the settings file .claude/jtk-guard.toml is not valid")
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
@@ -250,7 +250,7 @@ def _deny(reason: str) -> NoReturn:
 
 
 def guard_command():
-    """Claude Code の PreToolUse フック。標準入力の JSON を見て、守られたファイルへの呼び出しを拒む。"""
+    """Claude Code PreToolUse hook. Reads JSON on standard input and denies calls that touch protected files."""
     try:
         reason = _judge(sys.stdin.buffer.read())
     except Exception:
@@ -280,13 +280,13 @@ def _judge(data: bytes) -> str | None:
 # --- フックが効いているかの検査 ---
 
 HOOK_TIMEOUT = 20
-NO_SETTINGS = "`.claude/settings.json` も `.claude/settings.local.json` もありません"
-BAD_SETTINGS = "`.claude/settings.json` か `.claude/settings.local.json` を JSON として読めません"
-NO_HOOKS = "`.claude/settings.json` に、Read・Bash・Grep に当たる PreToolUse のフックがありません"
-NO_SHELL = "フックを動かすシェル（Git Bash）が見つかりません"
-HOOK_TIMED_OUT = "フックが {} 秒で終わりません"
-HOOK_NOT_STARTED = "フックのコマンドを起動できません"
-NOT_DENIED = "{} が拒まれません"
+NO_SETTINGS = "Neither `.claude/settings.json` nor `.claude/settings.local.json` exists"
+BAD_SETTINGS = "Cannot read `.claude/settings.json` or `.claude/settings.local.json` as JSON"
+NO_HOOKS = "`.claude/settings.json` has no PreToolUse hook that covers Read, Bash and Grep"
+NO_SHELL = "The shell that runs hooks (Git Bash) was not found"
+HOOK_TIMED_OUT = "The hook did not finish in {} seconds"
+HOOK_NOT_STARTED = "Cannot start the hook command"
+NOT_DENIED = "{} is not denied"
 
 
 def verify_guard(target: Path) -> list[str]:

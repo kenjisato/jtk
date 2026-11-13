@@ -119,7 +119,7 @@ def test_prompt_password_confirm_mismatch(monkeypatch):
     monkeypatch.setattr(prompt, "_stdin_isatty", lambda: True)
     answers = iter(["pw", "other"])
     monkeypatch.setattr(prompt.getpass, "getpass", lambda p="": next(answers))
-    with pytest.raises(JtkError, match="一致しません"):
+    with pytest.raises(JtkError, match="do not match"):
         prompt_password(confirm=True)
 
 
@@ -156,7 +156,7 @@ def test_keep_pii_stops_when_unguarded(unguarded, master_key, passwords):
     before = unguarded.read_bytes()
     r = keep(unguarded)
     assert r.exit_code == 1
-    assert "フック" in r.output
+    assert "hook" in r.output
     assert unguarded.read_bytes() == before
     assert passwords["calls"] == 0
 
@@ -165,7 +165,7 @@ def test_keep_pii_stops_when_name_differs(guarded, master_key, passwords):
     before = guarded.read_bytes()
     r = keep(guarded, input_text="other.xlsx\n")
     assert r.exit_code == 1
-    assert "ファイル名が一致しません" in r.output
+    assert "The file names do not match" in r.output
     assert guarded.read_bytes() == before
     assert passwords["calls"] == 0
 
@@ -175,7 +175,7 @@ def test_keep_pii_wrong_password(guarded, master_key, passwords):
     before = guarded.read_bytes()
     r = keep(guarded)
     assert r.exit_code == 1
-    assert "パスワードが違います" in r.output
+    assert "Wrong password" in r.output
     assert guarded.read_bytes() == before
 
 
@@ -185,7 +185,7 @@ def test_keep_pii_is_not_a_config_key(guarded, master_key, passwords, tmp_path):
     before = guarded.read_bytes()
     r = keep(guarded, "--config", cfg)
     assert r.exit_code == 1
-    assert "知らないキー keep_pii" in r.output
+    assert "unknown key keep_pii" in r.output
     assert guarded.read_bytes() == before
 
 
@@ -198,7 +198,7 @@ def test_same_out_requires_force(guarded, master_key, passwords):
             "--hash-column", "ID", "--keep-pii", "--encrypt", "--out", str(guarded)]
     r = runner.invoke(app, args, input=f"{guarded.name}\n")
     assert r.exit_code == 1
-    assert "--out が入力と同じ場所です" in r.output
+    assert "--out is the same file as the input" in r.output
     assert guarded.read_bytes() == before
 
 
@@ -217,7 +217,7 @@ def test_same_out_needs_keep_pii(guarded, master_key, passwords):
     before = guarded.read_bytes()
     r = runner.invoke(app, args)
     assert r.exit_code == 1
-    assert "--out が入力と同じ場所です" in r.output
+    assert "--out is the same file as the input" in r.output
     assert guarded.read_bytes() == before
 
 
@@ -242,10 +242,10 @@ def test_end_to_end_fills_in_place(guarded, master_key, passwords):
     assert ids_of(guarded) == expected
     table = read_encrypted_xlsx(guarded, "pw")
     assert [row[3] for row in table.rows] == ["taro@example.com", "hanako@example.com"]
-    assert "埋めた件数: 2 件" in r.output
+    assert "Filled: 2" in r.output
     assert SCOPE in r.output
     assert crypto.fingerprint(crypto.decode_master_key(MASTER_TEXT)) in r.output
-    assert "漏れの検査: しませんでした（--keep-pii）" in r.output
+    assert "Leak check: not done (--keep-pii)" in r.output
     assert_no_secrets(r.output)
     for value in expected:
         assert value not in r.output
@@ -258,7 +258,7 @@ def test_fills_only_empty(project, master_key, passwords):
     r = keep(path)
     assert r.exit_code == 0, r.output
     assert ids_of(path) == [h("taro@example.com"), h("hanako@example.com")]
-    assert "埋めた件数: 1 件" in r.output
+    assert "Filled: 1" in r.output
 
 
 def test_mismatch_stops_with_row_number_only(project, master_key, passwords):
@@ -266,7 +266,7 @@ def test_mismatch_stops_with_row_number_only(project, master_key, passwords):
     before = path.read_bytes()
     r = keep(path)
     assert r.exit_code == 1
-    assert "行 2" in r.output
+    assert "rows 2" in r.output
     assert "0000000000000000" not in r.output
     assert h("hanako@example.com") not in r.output
     assert_no_secrets(r.output)
@@ -278,9 +278,9 @@ def test_nothing_to_fill_keeps_file(guarded, master_key, passwords):
     before = guarded.read_bytes()
     r = keep(guarded)
     assert r.exit_code == 0, r.output
-    assert "埋めた件数: 0 件" in r.output
-    assert "書き換えていません" in r.output
-    assert "暗号化: しました" not in r.output
+    assert "Filled: 0" in r.output
+    assert "not rewritten" in r.output
+    assert "Encrypted: yes" not in r.output
     assert guarded.read_bytes() == before
 
 
@@ -293,9 +293,9 @@ def test_nothing_to_fill_still_writes_other_out(project, master_key, passwords):
     out = project / "private" / "out.xlsx"
     r = keep(src, out=out)
     assert r.exit_code == 0, r.output
-    assert "埋めた件数: 0 件" in r.output
-    assert f"出力: {out}" in r.output
-    assert "暗号化: しました" in r.output
+    assert "Filled: 0" in r.output
+    assert f"Output: {out}" in r.output
+    assert "Encrypted: yes" in r.output
     assert ids_of(out) == [h("taro@example.com"), h("hanako@example.com")]
     assert src.exists()
 
@@ -308,7 +308,7 @@ def test_nothing_to_fill_other_out_moves_original(project, master_key, passwords
     assert r.exit_code == 0, r.output
     assert ids_of(out) == [h("taro@example.com"), h("hanako@example.com")]
     assert not src.exists() and moved.exists()
-    assert f"原本の移し先: {moved}" in r.output
+    assert f"Original moved to: {moved}" in r.output
 
 
 def test_plain_input_in_place_gets_encrypted(project, master_key, passwords):
@@ -316,8 +316,8 @@ def test_plain_input_in_place_gets_encrypted(project, master_key, passwords):
     passwords["answers"] = ["new", "new"]
     r = keep(path)
     assert r.exit_code == 0, r.output
-    assert "埋めた件数: 0 件" in r.output
-    assert "暗号化: しました" in r.output
+    assert "Filled: 0" in r.output
+    assert "Encrypted: yes" in r.output
     assert secure_io.is_encrypted(path)
     assert ids_of(path, password="new") == [h("taro@example.com"), h("hanako@example.com")]
 
@@ -334,8 +334,8 @@ def test_keep_pii_moves_original_to_other_out(project, master_key, passwords):
     assert read_encrypted_xlsx(moved, "pw").rows == read_encrypted_xlsx(
         make_ids(project / "private" / "ref.xlsx"), "pw"
     ).rows
-    assert f"原本の移し先: {moved}" in r.output
-    assert "埋めた件数: 2 件" in r.output
+    assert f"Original moved to: {moved}" in r.output
+    assert "Filled: 2" in r.output
 
 
 def test_missing_column_is_added_at_right_end(project, master_key, passwords):
@@ -346,7 +346,7 @@ def test_missing_column_is_added_at_right_end(project, master_key, passwords):
     table = read_encrypted_xlsx(path, "pw")
     assert table.headers == HEADERS
     assert [row[4] for row in table.rows] == [h("taro@example.com"), h("hanako@example.com")]
-    assert "追加した列: ID" in r.output
+    assert "Added column: ID" in r.output
 
 
 def test_hash_column_same_as_email_column_stops(guarded, master_key, passwords):
@@ -356,7 +356,7 @@ def test_hash_column_same_as_email_column_stops(guarded, master_key, passwords):
             "--force"]
     r = runner.invoke(app, args, input=f"{guarded.name}\n")
     assert r.exit_code == 1
-    assert "ハッシュにする列と同じです" in r.output
+    assert "is the same as the column to hash" in r.output
     assert guarded.read_bytes() == before
 
 
@@ -364,7 +364,7 @@ def test_hash_column_same_as_pii_column_stops(guarded, master_key, passwords):
     before = guarded.read_bytes()
     r = keep(guarded, "--pii", "ID")
     assert r.exit_code == 1
-    assert "ハッシュ列の名前 ID が --pii の列と同じです" in r.output
+    assert "The hash column name ID is the same as a --pii column" in r.output
     assert_no_secrets(r.output)
     assert guarded.read_bytes() == before
 
@@ -394,7 +394,7 @@ def test_plain_input_password_mismatch_writes_nothing(project, master_key, passw
     passwords["answers"] = ["new", "other"]
     r = keep(src, out=out)
     assert r.exit_code == 1
-    assert "一致しません" in r.output
+    assert "do not match" in r.output
     assert not out.exists()
 
 
@@ -488,7 +488,7 @@ def test_hash_encrypt_drops_pii_and_encrypts(forms_xlsx, master_key, passwords, 
     assert r.exit_code == 0, r.output
     table = read_encrypted_xlsx(out, "new")
     assert table.headers == ["ID", "Start time", "Completion time", "hash", "Q1"]
-    assert "漏れの検査: 見つかりませんでした" in r.output
+    assert "Leak check: nothing found" in r.output
     assert passwords["calls"] == 2
 
 
@@ -528,7 +528,7 @@ def test_encrypted_input_wrong_password(guarded, passwords, tmp_path):
     out = tmp_path / "o.xlsx"
     r = runner.invoke(app, ["table", "pii", "drop", str(guarded), "--pii", "姓", "--out", str(out)])
     assert r.exit_code == 1
-    assert "パスワードが違います" in r.output
+    assert "Wrong password" in r.output
     assert not out.exists()
 
 
@@ -566,8 +566,8 @@ def test_index_has_id_only(project, master_key, passwords, tmp_path, suffix):
         ["2026", "A", h("taro@example.com")],
         ["2026", "B", h("hanako@example.com")],
     ]
-    assert f"一覧: {index}" in r.output
-    assert "2" in r.output.split("一覧の行数:")[1].splitlines()[0]
+    assert f"Index: {index}" in r.output
+    assert "2" in r.output.split("Index rows:")[1].splitlines()[0]
     assert_no_secrets(r.output)
     # 対応表には残る
     roster = read_encrypted_xlsx(src, "pw")
@@ -582,7 +582,7 @@ def test_index_written_when_nothing_to_fill(project, master_key, passwords, tmp_
     index = tmp_path / "ids.csv"
     r = keep_index(src, index, "--omit", "メモ")
     assert r.exit_code == 0, r.output
-    assert "書き換えていません" in r.output
+    assert "not rewritten" in r.output
     assert src.read_bytes() == before
     assert read_table(index)[0].headers == ["学年", "呼称", "ID"]
 
@@ -594,7 +594,7 @@ def test_index_leak_writes_nothing(project, master_key, passwords, tmp_path):
     index = tmp_path / "ids.xlsx"
     r = keep_index(src, index, "--omit", "メモ")
     assert r.exit_code == 1
-    assert "行 2 / 列 呼称" in r.output
+    assert "Row 2 / column 呼称" in r.output
     assert_no_secrets(r.output)
     assert src.read_bytes() == before
     assert not index.exists()
@@ -640,7 +640,7 @@ def test_existing_index_needs_force(project, master_key, passwords, tmp_path):
             "--keep-pii", "--encrypt", "--out", str(out), "--index", str(index)]
     r = runner.invoke(app, args, input=f"{out.name}\n")
     assert r.exit_code == 1
-    assert f"{index.name} がすでにあります" in r.output
+    assert f"{index.name} already exists" in r.output
     assert passwords["calls"] == 0
     assert index.read_text(encoding="utf-8") == "old"
     assert not out.exists()

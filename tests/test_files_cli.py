@@ -120,7 +120,7 @@ def test_writes_prefix_xlsx_and_numbered_files(xlsx, src, tmp_path):
     assert t.rows[2][q2] == "06-2-3.pdf"
     assert_no_secrets(r.output)
     assert_no_secrets(" ".join(str(c) for c in all_cells(out / "06-2.xlsx")))
-    assert "書き出したファイル: 2 件" in r.output
+    assert "Files written: 2" in r.output
     # 撮影情報・文書情報が消えている
     with Image.open(out / "06-2-1.jpg") as img:
         assert len(img.getexif()) == 0
@@ -146,7 +146,7 @@ def test_hash_mode_adds_hash_column_keeps_numbered_names(master_key, xlsx, src, 
     assert all(len(r_[t.headers.index("hash")]) == 16 for r_ in t.rows)
     assert t.rows[0][t.headers.index("Q2")] == "06-2-1.jpg"
     assert sorted(p.name for p in out.iterdir()) == ["06-2-1.jpg", "06-2-3.pdf", "06-2.xlsx"]
-    assert SCOPE in r.output and "鍵の指紋" in r.output
+    assert SCOPE in r.output and "Key fingerprint" in r.output
     assert_no_secrets(r.output)
 
 
@@ -156,7 +156,7 @@ def test_invisible_chars_reported(xlsx, src, tmp_path):
     assert r.exit_code == 0, r.output
     t = read_table(out / "06-2.xlsx")[0]
     assert t.rows[0][t.headers.index("Q1")] == "回答A"
-    assert "行 2 / 列 Q1 / 1 文字" in r.output
+    assert "row 2 / column Q1 / 1 characters" in r.output
     assert "\u200b" not in r.output
 
 
@@ -229,7 +229,7 @@ def test_missing_file_writes_nothing(xlsx, src, tmp_path):
     out = tmp_path / "out"
     r = run(*files_args(xlsx(), src, out))
     assert r.exit_code == 1
-    assert "行 4" in r.output
+    assert "Row 4" in r.output
     assert_no_secrets(r.output)
     assert_nothing_written(out)
 
@@ -238,7 +238,7 @@ def test_heic_row_reported_writes_nothing(xlsx, src, tmp_path):
     out = tmp_path / "out"
     r = run(*files_args(xlsx(q2=(JPG, HEIC, PDF)), src, out))
     assert r.exit_code == 1
-    assert "行 3" in r.output and "HEIC" in r.output
+    assert "Row 3" in r.output and "HEIC" in r.output
     assert_no_secrets(r.output)
     assert_nothing_written(out)
 
@@ -273,21 +273,21 @@ def test_force_overwrites_and_reports_leftovers(xlsx, src, tmp_path):
     assert r.exit_code == 0, r.output
     assert (out / "06-2-1.jpg").read_bytes() != b"old"
     assert (out / "06-2-9.jpg").read_bytes() == b"left"
-    assert "前回の残り 1 件（消していません）" in r.output
+    assert "Leftovers from the previous run: 1 (not removed)" in r.output
 
 
 def test_no_leftover_line_when_none(xlsx, src, tmp_path):
     r = run(*files_args(xlsx(), src, tmp_path / "out"))
     assert r.exit_code == 0, r.output
-    assert "前回の残り" not in r.output
+    assert "Leftovers from the previous run" not in r.output
 
 
 def test_leak_in_free_text_stops(xlsx, src, tmp_path):
     out = tmp_path / "out"
     r = run(*files_args(xlsx(q1=("架空 太郎です", "回答B", "回答C")), src, out))
     assert r.exit_code == 1
-    assert "個人情報が残っています。何も書き出していません。" in r.output
-    assert "行 2 / 列 Q1" in r.output
+    assert "Personal data remains. Nothing was written." in r.output
+    assert "Row 2 / column Q1" in r.output
     assert_no_secrets(r.output)
     assert_nothing_written(out)
 
@@ -296,7 +296,7 @@ def test_original_file_name_in_free_text_stops(xlsx, src, tmp_path):
     out = tmp_path / "out"
     r = run(*files_args(xlsx(q1=("回答A", f"{JPG} を見てください", "回答C")), src, out))
     assert r.exit_code == 1
-    assert "行 3 / 列 Q1" in r.output
+    assert "Row 3 / column Q1" in r.output
     assert_no_secrets(r.output)
     assert_nothing_written(out)
 

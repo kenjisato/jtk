@@ -13,14 +13,14 @@ def _stdin_isatty() -> bool:
 def require_tty() -> None:
     if not _stdin_isatty():
         raise JtkError(
-            "この操作は人の入力が要ります。PowerShell か Windows Terminal で実行してください"
+            "This command needs your input. Run it in PowerShell or Windows Terminal"
         )
 
 
 def prompt_password(confirm: bool = False) -> str:
     """パスワードを入力欄（画面に出ない）で受け取る。confirm なら 2 回聞いて照合する。"""
     require_tty()
-    password = getpass.getpass("ファイルのパスワード: ")
-    if confirm and getpass.getpass("ファイルのパスワード（確認）: ") != password:
-        raise JtkError("パスワードが一致しません")
+    password = getpass.getpass("File password: ")
+    if confirm and getpass.getpass("File password (again): ") != password:
+        raise JtkError("The passwords do not match")
     return password

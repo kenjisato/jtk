@@ -15,7 +15,7 @@ class UnsupportedMedia(JtkError):
     """扱えないファイル。行番号は呼ぶ側が付ける。文には形式名だけを入れる。"""
 
     def __init__(self, kind: str):
-        super().__init__(f"{kind} は扱えません")
+        super().__init__(f"Unsupported file ({kind})")
         self.kind = kind
 
 
@@ -32,7 +32,7 @@ def scrub(data: bytes) -> tuple[bytes, str]:
         return _scrub_image(data, "PNG"), "png"
     if data[4:8] == b"ftyp" and data[8:12] in _HEIF_BRANDS:
         raise UnsupportedMedia("HEIC")
-    raise UnsupportedMedia("不明な形式")
+    raise UnsupportedMedia("unknown format")
 
 
 def _scrub_image(data: bytes, fmt: str) -> bytes:
@@ -43,9 +43,9 @@ def _scrub_image(data: bytes, fmt: str) -> bytes:
             img = Image.open(BytesIO(data))
             img.load()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise UnsupportedMedia("大きすぎる画像") from None
+        raise UnsupportedMedia("image too large") from None
     except Exception:
-        raise UnsupportedMedia("開けない画像") from None
+        raise UnsupportedMedia("image that cannot be opened") from None
     try:
         icc = img.info.get("icc_profile")
         img = ImageOps.exif_transpose(img)  # 向きを画素に反映してから EXIF を捨てる
@@ -60,7 +60,7 @@ def _scrub_image(data: bytes, fmt: str) -> bytes:
             kwargs["icc_profile"] = icc
         img.save(out, fmt, **kwargs)
     except Exception:
-        raise UnsupportedMedia("開けない画像") from None
+        raise UnsupportedMedia("image that cannot be opened") from None
     return out.getvalue()
 
 
@@ -81,7 +81,7 @@ def _scrub_pdf_quiet(data: bytes) -> bytes:
     try:
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted:
-            raise UnsupportedMedia("パスワード付きの PDF")
+            raise UnsupportedMedia("password-protected PDF")
         writer = PdfWriter()
         for page in reader.pages:
             # 複製前に読み取り側で除く（複製後だと、孤立した旧オブジェクトも書き出される）
@@ -99,7 +99,7 @@ def _scrub_pdf_quiet(data: bytes) -> bytes:
     except UnsupportedMedia:
         raise
     except Exception:
-        raise UnsupportedMedia("開けない PDF") from None
+        raise UnsupportedMedia("PDF that cannot be opened") from None
     return out.getvalue()
 
 
@@ -202,12 +202,12 @@ def _strip_jpeg_segments(data: bytes) -> bytes:
     EOI より後ろ（MPO の副画像・付け足された JPEG）は捨てる。EOI が無いものは開けない扱い。
     """
     if not data.startswith(b"\xff\xd8"):
-        raise UnsupportedMedia("開けない PDF")
+        raise UnsupportedMedia("PDF that cannot be opened")
     out = bytearray(data[:2])
     i = 2
     while True:
         if i + 2 > len(data) or data[i] != 0xFF:
-            raise UnsupportedMedia("開けない PDF")
+            raise UnsupportedMedia("PDF that cannot be opened")
         while i + 1 < len(data) and data[i + 1] == 0xFF:  # 詰め物の 0xFF
             i += 1
         marker = data[i + 1]
@@ -219,11 +219,11 @@ def _strip_jpeg_segments(data: bytes) -> bytes:
             i += 2
             continue
         if i + 4 > len(data):
-            raise UnsupportedMedia("開けない PDF")
+            raise UnsupportedMedia("PDF that cannot be opened")
         length = int.from_bytes(data[i + 2:i + 4], "big")
         end = i + 2 + length
         if length < 2 or end > len(data):
-            raise UnsupportedMedia("開けない PDF")
+            raise UnsupportedMedia("PDF that cannot be opened")
         if _keep_jpeg_segment(marker, data[i + 4:end]):
             out += data[i:end]
         i = end
@@ -232,7 +232,7 @@ def _strip_jpeg_segments(data: bytes) -> bytes:
             while True:
                 j = data.find(b"\xff", j)
                 if j < 0 or j + 1 >= len(data):
-                    raise UnsupportedMedia("開けない PDF")
+                    raise UnsupportedMedia("PDF that cannot be opened")
                 nxt = data[j + 1]
                 if nxt == 0x00 or 0xD0 <= nxt <= 0xD7:
                     j += 2

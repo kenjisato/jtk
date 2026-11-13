@@ -145,14 +145,14 @@ def test_encrypted_pdf_rejected():
     w.write(buf)
     with pytest.raises(UnsupportedMedia) as e:
         scrub(buf.getvalue())
-    assert "パスワード" in e.value.kind
+    assert "password" in e.value.kind
 
 
 def test_heic_and_garbage_rejected():
     for data in (b"\x00\x00\x00\x18ftypheic" + b"\x00" * 32, b"not an image"):
         with pytest.raises(UnsupportedMedia) as e:
             scrub(data)
-        assert str(e.value) == f"{e.value.kind} は扱えません"
+        assert str(e.value) == f"Unsupported file ({e.value.kind})"
 
 
 def test_truncated_image_rejected():
@@ -364,7 +364,7 @@ def test_pdf_embedded_malformed_jpeg_rejected():
     broken = raw[:2] + b"\xff\xe1\xff\xff" + b"short"  # 長さが中身を超える APP1
     with pytest.raises(UnsupportedMedia) as e:
         scrub(_pdf_with_jpeg(broken, size=(4, 4)))
-    assert e.value.kind == "開けない PDF"
+    assert e.value.kind == "PDF that cannot be opened"
 
 
 def _text_annot(w, title: str, **extra) -> DictionaryObject:
@@ -461,7 +461,7 @@ def test_decompression_bomb_reported_as_too_large(monkeypatch):
         monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", limit)
         with pytest.raises(UnsupportedMedia) as e:
             scrub(buf.getvalue())
-        assert e.value.kind == "大きすぎる画像", limit
+        assert e.value.kind == "image too large", limit
 
 
 def _exif_jpeg(artist: str, size=(8, 8), **kw) -> bytes:
@@ -527,4 +527,4 @@ def test_pdf_embedded_jpeg_without_eoi_rejected():
     assert raw.endswith(b"\xff\xd9")
     with pytest.raises(UnsupportedMedia) as e:
         scrub(_pdf_with_jpeg(raw[:-2], size=(8, 8)))
-    assert e.value.kind == "開けない PDF"
+    assert e.value.kind == "PDF that cannot be opened"

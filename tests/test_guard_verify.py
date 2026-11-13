@@ -21,18 +21,18 @@ def test_verify_passes_with_guard_hook(project_with_guard):
 
 def test_verify_fails_without_settings(tmp_path):
     root = make_project(tmp_path / "研究室", None)
-    assert verify_guard(root / "private/r.xlsx") == ["`.claude/settings.json` も `.claude/settings.local.json` もありません"]
+    assert verify_guard(root / "private/r.xlsx") == ["Neither `.claude/settings.json` nor `.claude/settings.local.json` exists"]
 
 
 def test_verify_fails_when_hook_allows(project_with_noop_hook):
     failures = verify_guard(project_with_noop_hook / "private/r.xlsx")
-    assert failures == ["Read が拒まれません", "Bash が拒まれません", "Grep が拒まれません"]
+    assert failures == ["Read is not denied", "Bash is not denied", "Grep is not denied"]
 
 
 def test_verify_fails_when_target_not_in_paths(project_with_guard):
     failures = verify_guard(project_with_guard / "public/r.xlsx")
     assert failures
-    assert "Read が拒まれません" in failures
+    assert "Read is not denied" in failures
 
 
 def test_verify_fails_when_no_matcher_hits(tmp_path):
@@ -67,7 +67,7 @@ def test_verify_reports_hook_timeout(tmp_path, monkeypatch):
     monkeypatch.setattr(jtk.guard, "HOOK_TIMEOUT", 1)
     root = make_project(tmp_path / "研究室", hooks("sleep 5", matcher="Read"))
     failures = verify_guard(root / "private/r.xlsx")
-    assert "Read が拒まれません" in failures
+    assert "Read is not denied" in failures
     assert all("r.xlsx" not in f and "研究室" not in f for f in failures)
 
 

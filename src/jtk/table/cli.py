@@ -24,41 +24,41 @@ from jtk.table.settings import (
     output_path,
 )
 
-app = typer.Typer(help="表の道具", pretty_exceptions_enable=False)
-pii_app = typer.Typer(help="個人情報の列を消す・ハッシュに置き換える", pretty_exceptions_enable=False)
+app = typer.Typer(help="Table tools", pretty_exceptions_enable=False)
+pii_app = typer.Typer(help="Remove personal-data columns or replace them with hashes", pretty_exceptions_enable=False)
 app.add_typer(pii_app, name="pii")
 
-Input = Annotated[Path, typer.Argument(metavar="INPUT", help="入力の表（.xlsx / .csv）")]
-Config = Annotated[Optional[Path], typer.Option("--config", help="設定ファイル（TOML）")]
-Out = Annotated[Optional[Path], typer.Option("--out", help="出力先")]
-Preset = Annotated[Optional[str], typer.Option("--preset", help="列の組（msforms）")]
-Pii = Annotated[Optional[list[str]], typer.Option("--pii", help="消す個人情報の列（複数可）")]
-Omit = Annotated[Optional[list[str]], typer.Option("--omit", help="消すその他の列（複数可）")]
-MoveOriginal = Annotated[Optional[Path], typer.Option("--move-original", help="原本の移し先")]
-Force = Annotated[bool, typer.Option("--force", help="既存のファイルを上書きする")]
+Input = Annotated[Path, typer.Argument(metavar="INPUT", help="Input table (.xlsx / .csv)")]
+Config = Annotated[Optional[Path], typer.Option("--config", help="Settings file (TOML)")]
+Out = Annotated[Optional[Path], typer.Option("--out", help="Output location")]
+Preset = Annotated[Optional[str], typer.Option("--preset", help="Column preset (msforms)")]
+Pii = Annotated[Optional[list[str]], typer.Option("--pii", help="Personal-data column to remove (repeatable)")]
+Omit = Annotated[Optional[list[str]], typer.Option("--omit", help="Other column to remove (repeatable)")]
+MoveOriginal = Annotated[Optional[Path], typer.Option("--move-original", help="Where to move the original")]
+Force = Annotated[bool, typer.Option("--force", help="Overwrite an existing file")]
 Encrypt = Annotated[
-    bool, typer.Option("--encrypt", help="出力をパスワード付きの xlsx にする（パスワードは画面で入力）")
+    bool, typer.Option("--encrypt", help="Make the output a password-protected .xlsx (you type the password at the prompt)")
 ]
 Files = Annotated[
     Optional[str],
-    typer.Option("--files", help="提出ファイルの URL の列。--out はフォルダになる"),
+    typer.Option("--files", help="Column with the upload URLs. --out becomes a folder"),
 ]
 FilesDir = Annotated[
-    Optional[Path], typer.Option("--files-dir", help="提出ファイルが同期されているフォルダ")
+    Optional[Path], typer.Option("--files-dir", help="Folder where the uploaded files are synced")
 ]
 Prefix = Annotated[
-    Optional[str], typer.Option("--prefix", help="書き出すファイル名の頭（例: 06-2）")
+    Optional[str], typer.Option("--prefix", help="File name prefix (e.g. 06-2)")
 ]
 Interactive = Annotated[
     bool,
     typer.Option(
         "--interactive", "-i",
-        help="--files の足りないもの（列・フォルダ・prefix・--out）を画面で聞く",
+        help="Ask on screen for what --files is missing (column, folder, prefix, --out)",
     ),
 ]
 IdColumn = Annotated[
     Optional[str],
-    typer.Option("--id-column", help="--files のファイル名に使う番号の列（既定 ID）"),
+    typer.Option("--id-column", help="Column with the numbers used in --files file names (default ID)"),
 ]
 
 
@@ -76,42 +76,42 @@ def _check_paths(
 ) -> None:
     """keep_pii（--keep-pii --encrypt）で --force があるときに限り、--out を入力と同じにできる。"""
     if not inp.is_file():
-        raise JtkError(f"入力 {inp.name} が見つかりません")
+        raise JtkError(f"Input {inp.name} not found")
     if out.suffix.lower() != inp.suffix.lower():
-        raise JtkError("--out の拡張子は入力と同じにしてください")
+        raise JtkError("--out must have the same extension as the input")
     if _same(out, inp):
         if not (keep_pii and force):
-            hint = "。上書きするなら --force を付けてください" if keep_pii else ""
-            raise JtkError(f"--out が入力と同じ場所です{hint}")
+            hint = " Add --force to overwrite." if keep_pii else ""
+            raise JtkError(f"--out is the same file as the input.{hint}")
         if moved is not None:
-            raise JtkError("--out を入力と同じにするときは、--move-original を使えません")
+            raise JtkError("--move-original cannot be used when --out is the same as the input")
     if moved is not None:
         if _same(moved, inp):
-            raise JtkError("--move-original が入力と同じ場所です")
+            raise JtkError("--move-original is the same file as the input")
         if _same(moved, out):
-            raise JtkError("--move-original が --out と同じ場所です")
+            raise JtkError("--move-original is the same file as --out")
     if out.exists() and not force:
-        raise JtkError(f"{out.name} がすでにあります。上書きするなら --force を付けてください")
+        raise JtkError(f"{out.name} already exists. Add --force to overwrite.")
     if moved is not None and moved.exists() and not force:
-        raise JtkError(f"{moved.name} がすでにあります。上書きするなら --force を付けてください")
+        raise JtkError(f"{moved.name} already exists. Add --force to overwrite.")
     if index is not None:
         if index.suffix.lower() not in (".xlsx", ".csv"):
-            raise JtkError("--index の拡張子は .xlsx か .csv にしてください")
+            raise JtkError("--index must have the extension .xlsx or .csv")
         if _same(index, inp):
-            raise JtkError("--index が入力と同じ場所です")
+            raise JtkError("--index is the same file as the input")
         if _same(index, out):
-            raise JtkError("--index が --out と同じ場所です")
+            raise JtkError("--index is the same file as --out")
         if moved is not None and _same(index, moved):
-            raise JtkError("--index が --move-original と同じ場所です")
+            raise JtkError("--index is the same file as --move-original")
         if index.exists() and not force:
-            raise JtkError(f"{index.name} がすでにあります。上書きするなら --force を付けてください")
+            raise JtkError(f"{index.name} already exists. Add --force to overwrite.")
 
 
 def _make_parent(out: Path) -> None:
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
     except OSError:
-        raise JtkError(f"{out.parent.name} を作れません") from None
+        raise JtkError(f"Cannot create {out.parent.name}") from None
 
 
 def _write_atomic(table, out: Path) -> None:
@@ -121,12 +121,12 @@ def _write_atomic(table, out: Path) -> None:
         try:
             write_table(table, tmp)
         except JtkError:
-            raise JtkError(f"{out.name} に書き込めません") from None
+            raise JtkError(f"Cannot write to {out.name}") from None
         os.replace(tmp, out)
     except JtkError:
         raise
     except OSError:
-        raise JtkError(f"{out.name} に書き込めません") from None
+        raise JtkError(f"Cannot write to {out.name}") from None
     finally:
         try:
             tmp.unlink(missing_ok=True)
@@ -140,7 +140,7 @@ def _discard(tmp: Path) -> None:
         tmp.unlink(missing_ok=True)
     except OSError:
         raise JtkError(
-            f"一時ファイル {tmp} を消せませんでした。個人情報が入っているので手で消してください。"
+            f"Could not delete the temporary file {tmp}. It contains personal data, so delete it by hand."
         ) from None
 
 
@@ -167,9 +167,9 @@ def _move_across_devices(inp: Path, moved: Path) -> None:
         restored = False
     if not restored:
         raise JtkError(
-            "原本を移せず、元の場所へも戻せませんでした。"
-            f"原本の内容は一時ファイル {tmp} に残してあります（消さないでください）。"
-            "出力は消しました。"
+            "Could not move the original, and could not put it back. "
+            f"The contents of the original are kept in the temporary file {tmp} (do not delete it). "
+            "The output was deleted."
         ) from None
     _discard(tmp)
     raise OSError
@@ -190,8 +190,8 @@ def _move_original(inp: Path, moved: Path, out: Path) -> None:
     except Exception:
         out.unlink(missing_ok=True)
         raise JtkError(
-            "原本を移せませんでした（Excel などで開いていないか確かめてください）。"
-            "出力は消しました。"
+            "Could not move the original (check that it is not open in Excel or another program). "
+            "The output was deleted."
         ) from None
 
 
@@ -200,9 +200,9 @@ def _confirm_keep_pii(out: Path) -> None:
     prompt.require_tty()
     failures = verify_guard(out)
     if failures:
-        raise JtkError("\n".join(["出力先が Claude Code のフックで守られていません。", *failures]))
-    if typer.prompt(f"確認のため、出力先のファイル名 {out.name} を打ち直してください") != out.name:
-        raise JtkError("ファイル名が一致しません")
+        raise JtkError("\n".join(["The output location is not protected by a Claude Code hook.", *failures]))
+    if typer.prompt(f"To confirm, type the output file name {out.name} again") != out.name:
+        raise JtkError("The file names do not match")
 
 
 def _build_index(table: Table, fill: HashFill, roles: Roles, hash_column: str) -> Table:
@@ -230,9 +230,9 @@ def _check_index_leaks(index_table: Table, original: Table, roles: Roles, hash_c
     """照合語は --pii と --hash の列だけ。--omit の列は含めない。"""
     leaks = find_leaks(index_table, collect_needles(original, roles), {hash_column})
     if leaks:
-        lines = ["一覧に個人情報が残っています。対応表も一覧も書き出していません。"]
-        lines += [f"行 {lk.row} / 列 {lk.column} / {lk.kind}" for lk in leaks]
-        lines.append("原本を直すか、その列を --pii か --omit で消してください。")
+        lines = ["Personal data remains in the index. Neither the mapping table nor the index was written."]
+        lines += [f"Row {lk.row} / column {lk.column} / {lk.kind}" for lk in leaks]
+        lines.append("Fix the original, or remove that column with --pii or --omit.")
         raise JtkError("\n".join(lines))
 
 
@@ -259,7 +259,7 @@ def _keep_pii(
             typer.echo(w, err=True)
         roles = resolve(table.headers)
         if hash_column in roles.pii:
-            raise JtkError(f"ハッシュ列の名前 {hash_column} が --pii の列と同じです")
+            raise JtkError(f"The hash column name {hash_column} is the same as a --pii column")
         fill = plan_hash_fill(table, roles.hash, hash_column, scope_key)
         if index is not None:
             index_table = _build_index(table, fill, roles, hash_column)
@@ -315,17 +315,17 @@ def _run(
         )
         return
     if files_dir is not None or prefix is not None or id_column is not None:
-        raise JtkError("--files-dir・--prefix・--id-column は --files と一緒に使ってください")
+        raise JtkError("--files-dir, --prefix and --id-column must be used with --files")
     if index is not None and not keep_pii:
-        raise JtkError("--index は --keep-pii のときだけ使えます")
+        raise JtkError("--index can be used only with --keep-pii")
     if keep_pii and not encrypt:
         raise JtkError(
-            "--keep-pii には --encrypt が要ります。個人情報を残すなら、出力を暗号化してください"
+            "--keep-pii requires --encrypt. If personal data is kept, the output must be encrypted"
         )
     settings = load_pii_settings(config) if config else PiiSettings()
     if out is None:
         if settings.out_dir is None:
-            raise JtkError("--out か、設定ファイルの out_dir が要ります")
+            raise JtkError("--out or out_dir in the settings file is required")
         out = output_path(settings, inp)
     moved = move_original if move_original is not None else moved_original_path(settings, inp)
     preset = preset or settings.preset
@@ -334,15 +334,15 @@ def _run(
     if mode == "hash":
         scope = scope or settings.scope
         if not scope:
-            raise JtkError("--scope か、設定ファイルの scope が要ります")
+            raise JtkError("--scope or scope in the settings file is required")
         hash_cols = hash_cols or ([settings.hash] if settings.hash else [])
         hash_column = hash_column or settings.hash_column or "hash"
     else:
         hash_cols = []
     if encrypt and (inp.suffix.lower() != ".xlsx" or out.suffix.lower() != ".xlsx"):
-        raise JtkError("--encrypt は .xlsx だけに使えます")
+        raise JtkError("--encrypt can be used only with .xlsx")
     if keep_pii and omit_cols and index is None:
-        raise JtkError("--keep-pii では列を消しません。--omit は --index と一緒のときだけ使えます")
+        raise JtkError("--keep-pii does not remove columns. --omit can be used only together with --index")
 
     _check_paths(inp, out, moved, force, keep_pii=keep_pii, index=index)
     if keep_pii:
@@ -377,26 +377,26 @@ def _run(
             inp, out, moved, password, encrypted_input, roles_for, scope_key, hash_column, index
         )
         if written:
-            typer.echo(f"出力: {out}")
-            typer.echo("暗号化: しました")
+            typer.echo(f"Output: {out}")
+            typer.echo("Encrypted: yes")
         else:
-            typer.echo("出力: 書き換えていません（埋める行がありません）")
-        typer.echo(f"行数: {len(table.rows)}")
-        typer.echo(f"埋めた件数: {len(fill.cells)} 件")
-        typer.echo("削除した列: なし")
+            typer.echo("Output: not rewritten (no rows to fill)")
+        typer.echo(f"Rows: {len(table.rows)}")
+        typer.echo(f"Filled: {len(fill.cells)}")
+        typer.echo("Removed columns: none")
         if written and fill.added:
-            typer.echo(f"追加した列: {hash_column}")
-        typer.echo(f"スコープ: {scope}")
-        typer.echo(f"鍵の指紋: {crypto.fingerprint(master)}")
+            typer.echo(f"Added column: {hash_column}")
+        typer.echo(f"Scope: {scope}")
+        typer.echo(f"Key fingerprint: {crypto.fingerprint(master)}")
         if index_rows is not None:
-            typer.echo(f"一覧: {index}")
-            typer.echo(f"一覧の行数: {index_rows}")
-            typer.echo("一覧の漏れの検査: 問題なし")
-        typer.echo("漏れの検査: しませんでした（--keep-pii）")
+            typer.echo(f"Index: {index}")
+            typer.echo(f"Index rows: {index_rows}")
+            typer.echo("Index leak check: nothing found")
+        typer.echo("Leak check: not done (--keep-pii)")
         if written and moved is not None:
-            typer.echo(f"原本の移し先: {moved}")
+            typer.echo(f"Original moved to: {moved}")
         if settings.source is not None:
-            typer.echo(f"設定ファイル: {settings.source}")
+            typer.echo(f"Settings file: {settings.source}")
         return
 
     if encrypted_input:
@@ -413,9 +413,9 @@ def _run(
     skip = {hash_column or "hash"} if roles.hash else set()
     leaks = find_leaks(result, needles, skip)
     if leaks:
-        lines = ["個人情報が残っています。何も書き出していません。"]
-        lines += [f"行 {lk.row} / 列 {lk.column} / {lk.kind}" for lk in leaks]
-        lines.append("原本を直すか、その列を --omit で消してください。")
+        lines = ["Personal data remains. Nothing was written."]
+        lines += [f"Row {lk.row} / column {lk.column} / {lk.kind}" for lk in leaks]
+        lines.append("Fix the original, or remove that column with --omit.")
         raise JtkError("\n".join(lines))
 
     if encrypt:
@@ -427,20 +427,20 @@ def _run(
         _move_original(inp, moved, out)
 
     removed = roles.pii + roles.omit
-    typer.echo(f"出力: {out}")
+    typer.echo(f"Output: {out}")
     if encrypt:
-        typer.echo("暗号化: しました")
-    typer.echo(f"行数: {len(result.rows)}")
-    typer.echo(f"削除した列: {', '.join(removed) if removed else 'なし'}")
+        typer.echo("Encrypted: yes")
+    typer.echo(f"Rows: {len(result.rows)}")
+    typer.echo(f"Removed columns: {', '.join(removed) if removed else 'none'}")
     if mode == "hash":
-        typer.echo(f"追加した列: {hash_column}")
-        typer.echo(f"スコープ: {scope}")
-        typer.echo(f"鍵の指紋: {crypto.fingerprint(master)}")
-    typer.echo("漏れの検査: 見つかりませんでした")
+        typer.echo(f"Added column: {hash_column}")
+        typer.echo(f"Scope: {scope}")
+        typer.echo(f"Key fingerprint: {crypto.fingerprint(master)}")
+    typer.echo("Leak check: nothing found")
     if moved is not None:
-        typer.echo(f"原本の移し先: {moved}")
+        typer.echo(f"Original moved to: {moved}")
     if settings.source is not None:
-        typer.echo(f"設定ファイル: {settings.source}")
+        typer.echo(f"Settings file: {settings.source}")
 
 
 def _run_files(
@@ -461,7 +461,7 @@ def _run_files(
         if given
     ]
     if conflicts:
-        raise JtkError(f"--files は {' / '.join(conflicts)} と一緒に使えません")
+        raise JtkError(f"--files cannot be used with {' / '.join(conflicts)}")
     missing = [
         name
         for name, value in (
@@ -472,7 +472,7 @@ def _run_files(
     ask = bool(missing) and prompt._stdin_isatty()
     if missing and not ask:
         raise JtkError(
-            f"--files には {' / '.join(missing)} が要ります（画面から実行すると聞きます）"
+            f"--files requires {' / '.join(missing)} (run it from a terminal and it will ask)"
         )
     # 打ち直せる 1 行は、設定ファイルの既定値を足す前の、打たれたものから作る
     base_args = _base_args(
@@ -540,7 +540,7 @@ def drop(
     id_column: IdColumn = None,
     interactive: Interactive = False,
 ):
-    """個人情報の列を消して書き出す。鍵は使わない。"""
+    """Remove personal-data columns and write the result. No key is used."""
     _run(
         "drop", input, config, out, preset, pii, omit, move_original, force, encrypt=encrypt,
         files=files, files_dir=files_dir, prefix=prefix, id_column=id_column,
@@ -559,17 +559,17 @@ def hash(
     omit: Omit = None,
     move_original: MoveOriginal = None,
     force: Force = False,
-    scope: Annotated[Optional[str], typer.Option("--scope", help="ハッシュの範囲（例: 2026後期/授業名）")] = None,
-    hash_: Annotated[Optional[list[str]], typer.Option("--hash", help="ハッシュにする列")] = None,
-    hash_column: Annotated[Optional[str], typer.Option("--hash-column", help="ハッシュ列の名前（既定 hash）")] = None,
+    scope: Annotated[Optional[str], typer.Option("--scope", help="Scope of the hash (e.g. 2026-fall/course-name)")] = None,
+    hash_: Annotated[Optional[list[str]], typer.Option("--hash", help="Column to hash")] = None,
+    hash_column: Annotated[Optional[str], typer.Option("--hash-column", help="Name of the hash column (default: hash)")] = None,
     keep_pii: Annotated[
         bool,
-        typer.Option("--keep-pii", help="個人情報の列を残し、hash 列の空欄を埋める（--encrypt が要る）"),
+        typer.Option("--keep-pii", help="Keep personal-data columns and fill the empty cells of the hash column (requires --encrypt)"),
     ] = False,
     encrypt: Encrypt = False,
     index: Annotated[
         Optional[Path],
-        typer.Option("--index", help="ID の一覧の出力先（--keep-pii のときだけ。名前の列を消した表）"),
+        typer.Option("--index", help="Output location of the ID index (only with --keep-pii; a table with the name columns removed)"),
     ] = None,
     files: Files = None,
     files_dir: FilesDir = None,
@@ -577,7 +577,7 @@ def hash(
     id_column: IdColumn = None,
     interactive: Interactive = False,
 ):
-    """メールアドレスの列をハッシュに置き換え、個人情報の列を消して書き出す。"""
+    """Replace the email column with a hash, remove personal-data columns and write the result."""
     _run(
         "hash", input, config, out, preset, pii, omit, move_original, force, scope, hash_,
         hash_column, keep_pii=keep_pii, encrypt=encrypt, index=index,

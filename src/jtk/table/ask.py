@@ -53,16 +53,16 @@ def _short(name: str) -> str:
 
 
 def ask_files_column(table: Table) -> str:
-    typer.echo("提出ファイルの URL が入った列を選んでください:")
+    typer.echo("Choose the column with the upload URLs:")
     for i, name in enumerate(table.headers, 1):
         typer.echo(f"  {i:>3}. {_short(name)}")
     urls = url_columns(table)
     default = table.headers.index(urls[0]) + 1 if len(urls) == 1 else None
     while True:
-        n = typer.prompt("列の番号", default=default, type=int)
+        n = typer.prompt("Column number", default=default, type=int)
         if 1 <= n <= len(table.headers):
             return table.headers[n - 1]
-        typer.echo(f"1 から {len(table.headers)} の番号を入れてください")
+        typer.echo(f"Enter a number from 1 to {len(table.headers)}")
 
 
 def _path(text: str) -> Path:
@@ -72,25 +72,25 @@ def _path(text: str) -> Path:
 
 def ask_files_dir(guess: Path | None) -> Path:
     if guess is None:
-        typer.echo("同期フォルダを URL から割り出せませんでした")
+        typer.echo("Could not work out the synced folder from the URLs")
     while True:
         text = typer.prompt(
-            "提出ファイルが同期されているフォルダ",
+            "Folder where the uploaded files are synced",
             default=str(guess) if guess else None,
         )
         path = _path(text)
         if path.is_dir():
             return path
-        typer.echo("そのフォルダは見つかりません")
+        typer.echo("That folder was not found")
 
 
 def ask_out() -> Path:
-    return _path(typer.prompt("書き出し先のフォルダ"))
+    return _path(typer.prompt("Output folder"))
 
 
 def ask_prefix() -> str:
     while True:
-        prefix = typer.prompt("書き出すファイル名の頭（例: 06-2）").strip()
+        prefix = typer.prompt("File name prefix (e.g. 06-2)").strip()
         try:
             check_prefix(prefix)
         except JtkError as e:
@@ -114,7 +114,7 @@ def command_line(args: list[str]) -> str:
 def confirm_write(lines: list[str], command: str) -> None:
     for line in lines:
         typer.echo(line)
-    typer.echo("同じことをする 1 行のコマンド:")
+    typer.echo("The same thing as one command:")
     typer.echo(f"  {command}")
-    if not typer.confirm("書き出しますか", default=False):
-        raise JtkError("やめました。何も書き出していません")
+    if not typer.confirm("Write the files?", default=False):
+        raise JtkError("Cancelled. Nothing was written.")

@@ -69,7 +69,7 @@ def test_two_hash_cols_error():
 
 
 def test_drop_mode_nothing_to_drop_error():
-    with pytest.raises(JtkError, match="消す列が指定されていません"):
+    with pytest.raises(JtkError, match="No columns to remove were given"):
         roles(EN, mode="drop", preset=None)
 
 
