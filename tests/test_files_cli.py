@@ -156,7 +156,7 @@ def test_invisible_chars_reported(xlsx, src, tmp_path):
     assert r.exit_code == 0, r.output
     t = read_table(out / "06-2.xlsx")[0]
     assert t.rows[0][t.headers.index("Q1")] == "回答A"
-    assert "row 2 / column Q1 / 1 characters" in r.output
+    assert "Row 2 / column Q1 / 1 character" in r.output
     assert "\u200b" not in r.output
 
 

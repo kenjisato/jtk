@@ -85,7 +85,8 @@ def resolve_roles(
 
 
 def _rows_text(numbers: list[int]) -> str:
-    return ", ".join(str(n) for n in numbers)
+    word = "row" if len(numbers) == 1 else "rows"
+    return f"{word} " + ", ".join(str(n) for n in numbers)
 
 
 def _hash_cells(table: Table, column: str, scope_key: bytes) -> list[str]:
@@ -97,7 +98,7 @@ def _hash_cells(table: Table, column: str, scope_key: bytes) -> list[str]:
     ]
     if empty:
         raise JtkError(
-            f"Column {column}, which is to be hashed, has empty cells (rows {_rows_text(empty)})"
+            f"Column {column}, which is to be hashed, has empty cells ({_rows_text(empty)})"
         )
     first_seen: dict[str, tuple[str, int]] = {}
     hashes: list[str] = []
@@ -186,6 +187,6 @@ def plan_hash_fill(
     if mismatched:
         raise JtkError(
             f"The values in column {hash_column} do not match the values computed from {hash_col} "
-            f"(rows {_rows_text(mismatched)})"
+            f"({_rows_text(mismatched)})"
         )
     return HashFill(idx, False, cells)

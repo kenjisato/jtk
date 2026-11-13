@@ -182,7 +182,8 @@ def run_files(
     if cleaned:
         typer.echo("Removed invisible characters:")
         for c in cleaned:
-            typer.echo(f"  row {c.row} / column {c.column} / {c.count} characters")
+            unit = "character" if c.count == 1 else "characters"
+            typer.echo(f"  Row {c.row} / column {c.column} / {c.count} {unit}")
     if leftovers:
         typer.echo(f"Leftovers from the previous run: {len(leftovers)} (not removed)")
     typer.echo("Leak check: nothing found")

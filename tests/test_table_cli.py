@@ -386,7 +386,7 @@ def test_empty_hash_cell_writes_nothing(forms_xlsx, master_key, tmp_path):
     out = tmp_path / "o.xlsx"
     r = run("hash", inp, "--preset", "msforms", "--scope", SCOPE, "--out", out)
     assert r.exit_code == 1
-    assert "rows 3" in r.output
+    assert "(row 3)" in r.output
     assert_untouched(inp, out)
 
 

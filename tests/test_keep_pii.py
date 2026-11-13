@@ -266,7 +266,7 @@ def test_mismatch_stops_with_row_number_only(project, master_key, passwords):
     before = path.read_bytes()
     r = keep(path)
     assert r.exit_code == 1
-    assert "rows 2" in r.output
+    assert "(row 2)" in r.output
     assert "0000000000000000" not in r.output
     assert h("hanako@example.com") not in r.output
     assert_no_secrets(r.output)
