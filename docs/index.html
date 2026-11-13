@@ -257,10 +257,7 @@ footer { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="term"><button class="copy" type="button">Copy</button><pre><span class="ps">PS&gt; </span>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 <span class="ps">PS&gt; </span>uv tool install git+https://github.com/kenjisato/jtk</pre></div>
       <p>Open a new PowerShell window and type <code>jtk --help</code>. If you see the help text, jtk is ready. To update to a new version, run the second command again with <code>--force</code>. macOS works too; use the uv installer for macOS from <a href="https://docs.astral.sh/uv/">the uv documentation</a>.</p>
-      <div class="callout ok">
-        <div class="t">jtk speaks Japanese</div>
-        <p>Messages and prompts are in Japanese. This guide shows them with English glosses. Column names are matched exactly, so the English Forms headers (<code>Email</code>, <code>Name</code>) work as well as the Japanese ones.</p>
-      </div>
+      <p>Column names are matched exactly as they appear in the Excel header, and <code>--preset msforms</code> recognizes both the English (<code>Email</code>, <code>Name</code>) and the Japanese Forms headers.</p>
     </section>
 
     <section id="choose">
@@ -285,10 +282,10 @@ footer { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line)
         <li>Drop columns that are not personal but not needed, such as the start time, with <code>--omit "Start time"</code></li>
       </ul>
       <p>Before writing anything, jtk checks that no removed name or email address remains elsewhere in the table, such as in a free-text answer. If it finds one, it writes nothing and shows only the row and column.</p>
-      <div class="term"><div class="note">Output when it works</div><pre><span class="say">出力: 03-2.xlsx                       <span class="gl"># output</span>
-行数: 42                              <span class="gl"># rows</span>
-削除した列: Email, Name               <span class="gl"># removed columns</span>
-漏れの検査: 見つかりませんでした       <span class="gl"># leak check: nothing found</span></span></pre></div>
+      <div class="term"><div class="note">Output when it works</div><pre><span class="say">Output: 03-2.xlsx
+Rows: 42
+Removed columns: Email, Name
+Leak check: nothing found</span></pre></div>
       <p>jtk only ever prints counts, column names and row numbers. It never prints a name or an email address.</p>
     </section>
 
@@ -305,16 +302,16 @@ footer { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line)
         </div></li>
         <li><div>
           <p><strong>Answer the questions.</strong> Mostly you just press Enter.</p>
-          <div class="term"><pre><span class="ask">提出ファイルの URL が入った列を選んでください:</span>  <span class="gl"># which column has the upload URLs?</span>
+          <div class="term"><pre><span class="ask">Choose the column with the upload URLs:</span>
     1. ID
     2. Start time
     …
     6. Explain in your own words why the demand curve slopes down
     7. Upload your graph
-<span class="ask">列の番号 [7]:</span> <span class="in">(Enter)</span>
-<span class="ask">提出ファイルが同期されているフォルダ [C:\Users\you\OneDrive - University\Apps\…\Upload your graph]:</span> <span class="in">(Enter)</span>
-<span class="ask">書き出し先のフォルダ:</span> <span class="in">C:\Teaching\analysis\06-2</span>          <span class="gl"># output folder</span>
-<span class="ask">書き出すファイル名の頭（例: 06-2）:</span> <span class="in">06-2</span>              <span class="gl"># file name prefix</span></pre></div>
+<span class="ask">Column number [7]:</span> <span class="in">(Enter)</span>
+<span class="ask">Folder where the uploaded files are synced [C:\Users\you\OneDrive - University\Apps\…\Upload your graph]:</span> <span class="in">(Enter)</span>
+<span class="ask">Output folder:</span> <span class="in">C:\Teaching\analysis\06-2</span>
+<span class="ask">File name prefix (e.g. 06-2):</span> <span class="in">06-2</span></pre></div>
           <ul>
             <li>jtk guesses the column and the synced folder and shows the guess in <code>[ ]</code>. Press Enter to accept it</li>
             <li>You can paste a folder path copied with “Copy as path” in File Explorer, quotes included</li>
@@ -322,13 +319,13 @@ footer { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line)
         </div></li>
         <li><div>
           <p><strong>Check the summary and type <code>y</code>.</strong> jtk writes only when you answer <code>y</code>.</p>
-          <div class="term"><pre><span class="say">入力の行数: 42                 <span class="gl"># rows in the input</span>
-書き出すファイル: 39 件        <span class="gl"># files to write</span>
-消す列: Email, Name            <span class="gl"># columns to remove</span>
-書き出し先: C:\Teaching\analysis\06-2
-同じことをする 1 行のコマンド:   <span class="gl"># the same thing as one command</span>
+          <div class="term"><pre><span class="say">Input rows: 42
+Files to write: 39
+Columns to remove: Email, Name
+Output folder: C:\Teaching\analysis\06-2
+The same thing as one command:
   jtk table pii drop "06-2 Reading a graph.xlsx" --preset msforms --files "Upload your graph" --files-dir "…" --prefix 06-2 --out C:\Teaching\analysis\06-2</span>
-<span class="ask">書き出しますか [y/N]:</span> <span class="in">y</span>     <span class="gl"># write now?</span></pre></div>
+<span class="ask">Write the files? [y/N]:</span> <span class="in">y</span></pre></div>
           <p>Save the one-line command it prints. Next time, paste it and jtk runs without asking.</p>
         </div></li>
       </ol>
@@ -432,14 +429,14 @@ out_dir = "analysis/forms"</pre></div>
       <div class="sheet">
         <table class="ref msgs">
           <tr><th>Message</th><th>What to do</th></tr>
-          <tr><td><span class="ja">個人情報が残っています（行 12 / 列 Q3 …）</span><span class="en">Personal data remains (row 12, column Q3)</span></td><td>A free-text answer contains a name or address. Fix that cell in the original, or remove the column with <code>--omit Q3</code></td></tr>
-          <tr><td><span class="ja">… がすでにあります。上書きするなら --force</span><span class="en">… already exists</span></td><td>The output file exists. Add <code>--force</code> if overwriting is fine</td></tr>
-          <tr><td><span class="ja">この操作は人の入力が要ります</span><span class="en">This needs input from a person</span></td><td>Run jtk yourself in PowerShell or Windows Terminal. It does not run from Git Bash or from an AI</td></tr>
-          <tr><td><span class="ja">--files には --files-dir / --prefix … が要ります</span><span class="en">--files needs --files-dir / --prefix …</span></td><td>Options are missing. Run from PowerShell and jtk will ask for them</td></tr>
-          <tr><td><span class="ja">行 8: 提出ファイルがフォルダの直下に見つかりません</span><span class="en">Row 8: uploaded file not found in the folder</span></td><td>OneDrive has not finished syncing, or the folder is wrong</td></tr>
-          <tr><td><span class="ja">行 15: HEIC は扱えません</span><span class="en">Row 15: HEIC is not supported</span></td><td>An iPhone photo format. Ask for a JPEG or PNG, or convert it yourself</td></tr>
-          <tr><td><span class="ja">列 Student number が見出しにありません</span><span class="en">Column not in the headers</span></td><td>Check that the name in <code>--pii</code> or <code>--omit</code> matches the Excel header exactly</td></tr>
-          <tr><td><span class="ja">この PC には jtk の親鍵がありません</span><span class="en">No master key on this computer</span></td><td>Run <code>jtk key set</code> on this computer</td></tr>
+          <tr><td>Personal data remains. Nothing was written.<br>Row 12 / column Q3 / value of Name</td><td>A free-text answer contains a name or address. Fix that cell in the original, or remove the column with <code>--omit Q3</code></td></tr>
+          <tr><td>06-2.xlsx already exists. Add --force to overwrite.</td><td>The output file exists. Add <code>--force</code> if overwriting is fine</td></tr>
+          <tr><td>This command needs your input. Run it in PowerShell or Windows Terminal</td><td>Run jtk yourself in PowerShell or Windows Terminal. It does not run from Git Bash or from an AI</td></tr>
+          <tr><td>--files requires --files-dir / --prefix / --out (run it from a terminal and it will ask)</td><td>Options are missing. Run from PowerShell and jtk will ask for them</td></tr>
+          <tr><td>Row 8: the uploaded file was not found directly in the folder</td><td>OneDrive has not finished syncing, or the folder is wrong</td></tr>
+          <tr><td>Row 15: unsupported file (HEIC)</td><td>An iPhone photo format. Ask for a JPEG or PNG, or convert it yourself</td></tr>
+          <tr><td>Column Student number is not in the header</td><td>Check that the name in <code>--pii</code> or <code>--omit</code> matches the Excel header exactly</td></tr>
+          <tr><td>This PC has no jtk master key. …</td><td>Run <code>jtk key set</code> on this computer, or <code>jtk key new</code> the very first time</td></tr>
         </table>
       </div>
     </section>
@@ -460,7 +457,7 @@ out_dir = "analysis/forms"</pre></div>
     </section>
 
     <footer>
-      jtk is open source under the MIT license. The full list of options and the details, such as how the codes are computed, are in the <a href="https://github.com/kenjisato/jtk">README on GitHub</a> (in Japanese). This guide matches jtk 0.3.1.
+      jtk is open source under the MIT license. The full list of options and the details, such as how the codes are computed, are in the <a href="https://github.com/kenjisato/jtk">README on GitHub</a> (in Japanese; the tool itself speaks English). This guide matches jtk 0.4.0.
     </footer>
   </main>
 </div>
